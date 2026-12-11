@@ -17,13 +17,11 @@ if [ "$mode" = full ]; then
   step pytest/rust;  uv sync --frozen -q && QUARK_TEST_BACKEND=rust uv run pytest -q
   step pytest/python; uv run pytest -q
   step frontend;     (cd frontend && npm ci --silent && npm test && npm run check && npm run build)
-  # CI's live job (ledger L40). Playwright is installed outside the repo, as CI does.
+  # CI's live job (ledger L40). Playwright comes from frontend's lockfile (L65).
   step live
-  PW="${QUARK_PW_DIR:-$HOME/.cache/quark-pw}"
-  [ -d "$PW/node_modules/playwright" ] || npm install --no-save --silent --prefix "$PW" playwright@1.56.1
-  npx --prefix "$PW" playwright install webkit >/dev/null
+  (cd frontend && npx playwright install webkit >/dev/null)
   cargo build -p quark-core --bin quark-dev-server --locked
-  PLAYWRIGHT_MODULE="$PW/node_modules/playwright/index.mjs" npm --prefix frontend run test:live
+  PLAYWRIGHT_MODULE="$PWD/frontend/node_modules/playwright/index.mjs" npm --prefix frontend run test:live
 else
   step architecture; cargo test -p quark-core --locked --test architecture
   for f in "$@"; do

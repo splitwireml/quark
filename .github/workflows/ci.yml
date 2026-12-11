@@ -118,6 +118,23 @@ jobs:
           path: ${{ matrix.artifacts }}
           retention-days: 14
 
+  # SEC-10, SEC-11: known advisories in all three lockfiles. Ignored IDs and their reasons live in .cargo/audit.toml.
+  audit:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --deny warnings
+      # The whole tree, dev included: svelte's runtime ships (SEC-11).
+      - run: npm audit --audit-level=high
+        working-directory: frontend
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          python-version: "3.13"
+      - run: |
+          uv export --frozen --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
+          uvx --from pip-audit==2.10.1 pip-audit --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+
   python:
     runs-on: ubuntu-22.04
     steps:
@@ -162,11 +179,11 @@ jobs:
           shared-key: core-ubuntu-22.04
           save-if: false
       - run: cargo build -p quark-core --bin quark-dev-server --locked
+      # Playwright itself comes from frontend's lockfile (ledger L65); only the browser is downloaded.
       - name: Install Playwright WebKit
-        run: |
-          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.56.1
-          npx --prefix "$RUNNER_TEMP/pw" playwright install --with-deps webkit
+        run: npx playwright install --with-deps webkit
+        working-directory: frontend
       - run: npm --prefix frontend run test:live
         env:
-          PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/frontend/node_modules/playwright/index.mjs
           QUARK_LIVE_BROWSER: webkit

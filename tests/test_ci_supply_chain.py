@@ -186,3 +186,169 @@ def test_tauri_cli_is_in_lockfile_with_integrity():
     entry = packages.get("node_modules/@tauri-apps/cli")
     assert entry is not None, "frontend/package-lock.json has no node_modules/@tauri-apps/cli entry"
     assert entry.get("integrity"), "node_modules/@tauri-apps/cli in frontend/package-lock.json has no integrity hash"
+
+
+# ---- SPL-23 batch 6a: audit job, floating versions, Docker pins, arrow pin (SEC-10, SEC-11, SEC-12) ----
+
+CI_YML = ROOT / ".github" / "workflows" / "ci.yml"
+DOCKERFILE = ROOT / "Dockerfile"
+AUDIT_TOML = ROOT / ".cargo" / "audit.toml"
+ARROW_VERSION = "=58.4.1"
+PLAYWRIGHT_VERSION = "1.56.1"  # the version CI and docs/loop/gate.sh install today
+RUSTSEC_ID = re.compile(r"RUSTSEC-\d{4}-\d{4}")
+CARGO_AUDIT_INSTALL = re.compile(r"cargo install\b(?=[^\n]*\bcargo-audit\b)(?=[^\n]*--version[ =]\d+\.\d+\.\d+)(?=[^\n]*--locked)")
+# Accepted shapes: exact x.y.z, ^x.y.z, ~x.y.z. Everything else (latest, *, x, >=, ||, ranges, tags, empty) floats.
+BOUNDED_SPEC = re.compile(r"[\^~]?\d+\.\d+\.\d+")
+DEP_SECTIONS = ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")
+
+
+def audit_run_lines():
+    """Every line of every run step in ci.yml's `audit` job, with the job's presence asserted."""
+    jobs = yaml.safe_load(read(CI_YML)).get("jobs", {})
+    assert "audit" in jobs, "ci.yml has no `audit` job"
+    lines = []
+    for step in jobs["audit"].get("steps", []):
+        lines.extend(str(step.get("run", "")).splitlines())
+    return lines
+
+
+def ignores_without_reason(lines):
+    """RUSTSEC ids on lines that carry no `# reason` comment, with none on the line above either."""
+    bare = []
+    for index, line in enumerate(lines):
+        for rule_id in RUSTSEC_ID.findall(line.split("#", 1)[0]):
+            above = lines[index - 1].strip() if index else ""
+            if "#" not in line and not above.startswith("#"):
+                bare.append(rule_id)
+    return bare
+
+
+def test_audit_job_pins_cargo_audit():
+    text = "\n".join(audit_run_lines())
+    assert CARGO_AUDIT_INSTALL.search(text), (
+        "audit job must run `cargo install cargo-audit --version X.Y.Z --locked`"
+    )
+
+
+def test_audit_job_runs_cargo_audit_denying_warnings():
+    text = "\n".join(audit_run_lines())
+    assert re.search(r"\bcargo audit\b[^\n]*--deny[ =]warnings", text), (
+        "audit job must run `cargo audit --deny warnings`"
+    )
+
+
+def test_cargo_audit_ignores_carry_reasons():
+    lines = audit_run_lines()
+    if AUDIT_TOML.exists():
+        lines += read(AUDIT_TOML).splitlines()
+    bare = ignores_without_reason(lines)
+    assert not bare, f"ignored advisories with no reason comment: {bare}"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("cargo audit --ignore RUSTSEC-2026-0001 # not reachable: no extract", []),
+    ("# not reachable\ncargo audit --ignore RUSTSEC-2026-0001", []),
+    ("cargo audit --ignore RUSTSEC-2026-0001", ["RUSTSEC-2026-0001"]),
+    ("ignore = [\n  # reason\n  \"RUSTSEC-2026-0001\",\n  \"RUSTSEC-2026-0002\",\n]", ["RUSTSEC-2026-0002"]),
+])
+def test_ignore_reason_check_sees_bare_ids(text, expected):
+    assert ignores_without_reason(text.splitlines()) == expected
+
+
+def test_audit_job_runs_npm_audit_on_the_whole_tree():
+    jobs = yaml.safe_load(read(CI_YML)).get("jobs", {})
+    assert "audit" in jobs, "ci.yml has no `audit` job"
+    job = jobs["audit"]
+    default_dir = job.get("defaults", {}).get("run", {}).get("working-directory")
+    found = []
+    for step in job.get("steps", []):
+        run = str(step.get("run", ""))
+        if re.search(r"\bnpm audit\b[^\n]*--audit-level[ =]high", run):
+            directory = step.get("working-directory", default_dir)
+            found.append((directory, run))
+    assert found, "audit job must run `npm audit --audit-level=high`"
+    for directory, run in found:
+        assert directory == "frontend" or re.search(r"--prefix[ =]frontend", run), (
+            "npm audit must run in frontend"
+        )
+        # SEC-11: svelte's runtime ships, and --omit=dev would hide it while it sat in devDependencies.
+        assert "--omit=dev" not in run and "--omit dev" not in run and "--production" not in run
+
+
+def test_audit_job_runs_pip_audit_against_the_lock():
+    text = "\n".join(audit_run_lines())
+    assert "pip-audit" in text, "audit job must run pip-audit"
+    assert re.search(r"uv export\b[^\n]*--(?:frozen|locked)", text), (
+        "pip-audit must read requirements exported from uv.lock (`uv export --frozen`)"
+    )
+
+
+def manifest():
+    return json.loads(read(PACKAGE_JSON))
+
+
+def test_package_json_has_no_floating_versions():
+    hits = [
+        f"{section}[{name!r}] = {spec!r}"
+        for section in DEP_SECTIONS
+        for name, spec in manifest().get(section, {}).items()
+        if not BOUNDED_SPEC.fullmatch(spec)
+    ]
+    assert not hits, "versions that float (latest, *, tags, open ranges):\n" + "\n".join(hits)
+
+
+def test_package_json_ranges_are_not_wider_than_the_lockfile():
+    packages = json.loads(read(PACKAGE_LOCK))["packages"]
+    hits = []
+    for section in DEP_SECTIONS:
+        for name, spec in manifest().get(section, {}).items():
+            locked = packages.get(f"node_modules/{name}", {}).get("version")
+            if locked is None:
+                hits.append(f"{name}: {spec} has no lockfile entry")
+            elif BOUNDED_SPEC.fullmatch(spec) and spec[0].isdigit() and spec != locked:
+                hits.append(f"{name}: exact {spec} but the lockfile has {locked}")
+            elif BOUNDED_SPEC.fullmatch(spec) and spec[0] in "^~" and spec[1:].split(".")[0] != locked.split(".")[0]:
+                hits.append(f"{name}: {spec} but the lockfile has {locked} (other major)")
+    assert not hits, "\n".join(hits)
+
+
+def test_svelte_is_a_runtime_dependency():
+    data = manifest()
+    assert "svelte" in data.get("dependencies", {}), "svelte ships in the bundle, so it belongs in dependencies"
+    assert "svelte" not in data.get("devDependencies", {})
+
+
+def test_playwright_is_a_pinned_dev_dependency():
+    # Finding: tests/live/harness.mjs does `import(process.env.PLAYWRIGHT_MODULE || "playwright")` and both
+    # gate.sh and ci.yml install playwright@1.56.1 OUTSIDE frontend, so the harness doesn't need it in
+    # frontend today. This test follows ledger L64 (binding), which puts it in devDependencies.
+    assert manifest().get("devDependencies", {}).get("playwright") == PLAYWRIGHT_VERSION
+    entry = json.loads(read(PACKAGE_LOCK))["packages"].get("node_modules/playwright", {})
+    assert entry.get("version") == PLAYWRIGHT_VERSION and entry.get("integrity")
+
+
+def test_dockerfile_from_lines_are_pinned_by_digest():
+    froms = [l for l in read(DOCKERFILE).splitlines() if re.match(r"\s*FROM\s", l, re.IGNORECASE)]
+    assert froms, "Dockerfile has no FROM lines"
+    unpinned = [l for l in froms if not re.search(r"@sha256:[0-9a-fA-F]{64}", l)]
+    assert not unpinned, "FROM lines without an @sha256 digest:\n" + "\n".join(unpinned)
+
+
+def test_dockerfile_pins_uv_version():
+    installs = [l for l in read(DOCKERFILE).splitlines() if re.search(r"pip install\b[^\n]*\buv\b", l)]
+    assert installs, "Dockerfile no longer installs uv with pip; update this test"
+    assert all(re.search(r"\buv==\d+\.\d+\.\d+", l) for l in installs), (
+        "pip install uv must name a version (uv==X.Y.Z):\n" + "\n".join(installs)
+    )
+
+
+def test_arrow_is_pinned_exactly():
+    pins = {}
+    for path in [ROOT / "Cargo.toml", *sorted((ROOT / "crates").glob("*/Cargo.toml"))]:
+        match = re.search(r'^arrow\s*=\s*\{[^}]*version\s*=\s*"([^"]+)"', read(path), re.MULTILINE)
+        if match:
+            pins[path.relative_to(ROOT).as_posix()] = match.group(1)
+    assert pins, "no Cargo.toml declares arrow"
+    assert all(v == ARROW_VERSION for v in pins.values()), f"arrow must be {ARROW_VERSION}: {pins}"
+    lock = read(ROOT / "Cargo.lock")
+    assert re.search(r'name = "arrow"\nversion = "58\.4\.1"', lock), "Cargo.lock must resolve arrow to 58.4.1"

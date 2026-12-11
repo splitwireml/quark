@@ -85,3 +85,6 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl23-b5-review | SPL-23 b5 | review | opus-high | briefs/spl23-b5-review.md | ship; 4 P2; gate full PASSED |
 | spl23-b5-fix1 | SPL-23 b5 | P2-1/2/4 | sonnet-medium | briefs/spl23-b5-fix1.md | done; gates green |
 | spl23-b5-recheck1 | SPL-23 b5 | recheck | opus-high | briefs/spl23-b5-recheck1.md | ship; 2 nits |
+| spl23-b6a-tests | SPL-23 b6a deps + audit | tests first | sonnet-medium | briefs/spl23-b6a-tests.md | done; 11 red |
+| spl23-b6a-code | SPL-23 b6a | code | opus-high | briefs/spl23-b6a-code.md | done; gate full PASSED; audits clean; SBOM to SPL-27 |
+| spl23-b6a-review | SPL-23 b6a | review | opus-high | briefs/spl23-b6a-review.md | ship; 4 P2 accepted (L66); blocked once on an rm prompt, declined |
