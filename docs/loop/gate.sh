@@ -17,6 +17,13 @@ if [ "$mode" = full ]; then
   step pytest/python; uv run pytest -q
   step frontend;     (cd frontend && npm ci --silent && npm test && npm run check && npm run build)
 else
-  for f in "$@"; do step "test $f"; cargo test --workspace --locked -- "$f"; done
+  step architecture; cargo test -p quark-core --locked --test architecture
+  for f in "$@"; do
+    step "test $f"
+    out=$(cargo test --workspace --locked -- "$f" 2>&1) || { printf '%s\n' "$out"; exit 1; }
+    printf '%s\n' "$out" | grep -E '^test |test result' || true
+    # A filter that matches no test name passes silently in cargo; treat that as a gate failure.
+    printf '%s\n' "$out" | grep -qE '^test .* \.\.\. ok$' || { echo "filter '$f' matched no passing test"; exit 1; }
+  done
 fi
 step GATE PASSED
