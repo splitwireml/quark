@@ -6,16 +6,18 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use anyhow::{Context, bail};
-use duckdb::{AccessMode, Config, Connection, InterruptHandle};
+use duckdb::{AccessMode, Connection, InterruptHandle};
 
 use super::cache::columnar_key::ColumnarKey;
 use super::cache::numbered::NumberedCache;
 use super::cache::responses::{ResponseCache, source_files};
 use super::cache::results::ResultCache;
 use super::cache::stats::StatsCache;
-use super::dirs::{Dirs, configure_spill, lock_down_dirs};
+use super::dirs::{
+    Dirs, EngineSpill, configure_engine_spill, duckdb_config, lock_down_dirs, lock_down_paths,
+};
 use super::mount::workbook::open_node as workbook_node;
-use super::mount::{ViewInfo, attach_cache, import_job, mark_cache_view};
+use super::mount::{ViewInfo, attach_cache, database_paths, import_job, mark_cache_view};
 use super::pool::{ReaderPool, reader_count};
 use super::registry::SourceRecord;
 use crate::shared::sql::{quote_ident, scan_expression};
@@ -60,6 +62,9 @@ pub struct Engine {
     pub(crate) caches: HashMap<ColumnarKey, PathBuf>,
     /// The cache folder, where a workspace imports a workbook that has no cache yet.
     pub(crate) cache_dir: PathBuf,
+    /// The engine's own spill folder; shared with result builds, so it goes after the last
+    /// connection that spills into it closes.
+    pub(crate) spill: Option<Arc<EngineSpill>>,
 }
 
 /// Locks `mutex`, recovering its data if a panicking thread poisoned it.
@@ -88,7 +93,18 @@ impl Engine {
             next_ticket: AtomicU64::new(0),
             caches: HashMap::new(),
             cache_dir: PathBuf::new(),
+            spill: None,
         })
+    }
+
+    /// Keeps the spill folder until this engine and every result build it started are gone.
+    pub(crate) fn hold_spill(&mut self, spill: EngineSpill) {
+        let spill = Arc::new(spill);
+        self.results
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .hold_spill(Arc::clone(&spill));
+        self.spill = Some(spill);
     }
 
     /// The primary connection, for catalog changes only: mounting, attaching, dropping result tables.
@@ -117,14 +133,14 @@ impl Engine {
             .source
             .extension()
             .map(|ext| ext.to_string_lossy().to_ascii_lowercase());
-        let conn = match extension.as_deref() {
+        let (conn, spill) = match extension.as_deref() {
             Some("duckdb" | "db") => {
-                let config = Config::default().access_mode(AccessMode::ReadOnly)?;
+                let config = duckdb_config()?.access_mode(AccessMode::ReadOnly)?;
                 let conn = Connection::open_with_flags(&source.source, config)
                     .context("could not open database")?;
-                configure_spill(&conn, dirs)?;
+                let spill = configure_engine_spill(&conn, dirs)?;
                 lock_down_dirs(&conn, &[])?;
-                conn
+                (conn, spill)
             }
             Some("xlsx") => workbook_node(source, dirs)?,
             _ => {
@@ -132,12 +148,15 @@ impl Engine {
                 let Some(scan) = scan_expression(&path) else {
                     bail!("unsupported file type");
                 };
-                let conn = Connection::open_in_memory()?;
-                configure_spill(&conn, dirs)?;
+                let conn = Connection::open_in_memory_with_flags(duckdb_config()?)?;
+                let spill = configure_engine_spill(&conn, dirs)?;
                 let name = quote_ident(source.dataset_name.as_deref().unwrap_or("data"));
+                // SEC-5: the node may read its own file and cache, never a sibling upload.
+                let mut allowed = vec![path.to_string()];
                 let origin = match import_job(source).filter(|job| job.key.is_ready(&dirs.cache)) {
                     Some(job) => {
                         let file = job.key.final_path(&dirs.cache);
+                        allowed.extend(database_paths(&file));
                         attach_cache(&conn, &job.key, &file).context("could not read cache")?
                     }
                     None => scan,
@@ -145,15 +164,15 @@ impl Engine {
                 conn.execute_batch(&format!("CREATE VIEW {name} AS SELECT * FROM {origin}"))
                     .context("could not read source")?;
                 mark_cache_view(&conn, &name, &origin).context("could not mark cached source")?;
-                let parent = source.source.parent().unwrap_or(&source.source);
-                lock_down_dirs(&conn, &[parent.to_string_lossy().into_owned()])?;
-                conn
+                lock_down_paths(&conn, &allowed)?;
+                (conn, spill)
             }
         };
         let kind = EngineKind::Node {
             node_id: source.id.clone(),
         };
         let mut engine = Engine::new(kind, conn)?;
+        engine.hold_spill(spill);
         engine.source_files = source_files(std::slice::from_ref(source));
         Ok(engine)
     }

@@ -1,7 +1,7 @@
 //! Tests for the data folders, spill configuration and lockdown.
 
 use super::*;
-use crate::shared::sql::scan_expression;
+use crate::shared::sql::{scan_expression, sql_string};
 use std::path::Path;
 
 fn count_rows(conn: &Connection, file: &Path) -> duckdb::Result<i64> {
@@ -90,4 +90,59 @@ fn lockdown_cannot_be_undone() {
             .is_err()
     );
     assert!(conn.execute_batch("SET allowed_paths = ['/']").is_err());
+}
+
+fn setting(conn: &Connection, name: &str) -> String {
+    conn.query_row(
+        &format!("SELECT current_setting({})::VARCHAR", sql_string(name)),
+        [],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+/// SEC-6: once locked down, no statement can change a setting, so a `SET` that slips past the
+/// SQL guard cannot raise the memory cap or turn extension installs back on.
+#[test]
+fn lockdown_locks_the_configuration() {
+    for (lock, what) in [
+        (
+            lock_down_paths as fn(&Connection, &[String]) -> Result<(), EngineError>,
+            "paths",
+        ),
+        (lock_down_dirs, "dirs"),
+    ] {
+        let conn = Connection::open_in_memory().unwrap();
+
+        lock(&conn, &[]).unwrap();
+
+        assert!(
+            conn.execute_batch("SET memory_limit = '1GB'").is_err(),
+            "{what}"
+        );
+        assert!(conn.execute_batch("SET threads = 1").is_err(), "{what}");
+        assert!(
+            conn.execute_batch("SET autoinstall_known_extensions = true")
+                .is_err(),
+            "{what}"
+        );
+        assert_eq!(setting(&conn, "lock_configuration"), "true", "{what}");
+    }
+}
+
+/// SEC-6, ledger L33: spilling stops at 32 GiB instead of 90% of the free disk.
+#[test]
+fn lockdown_caps_spilling_at_32_gib() {
+    let expected = Connection::open_in_memory().unwrap();
+    expected
+        .execute_batch("SET max_temp_directory_size = '32GiB'")
+        .unwrap();
+    let conn = Connection::open_in_memory().unwrap();
+
+    lock_down_paths(&conn, &[]).unwrap();
+
+    assert_eq!(
+        setting(&conn, "max_temp_directory_size"),
+        setting(&expected, "max_temp_directory_size")
+    );
 }

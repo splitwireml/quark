@@ -11,7 +11,7 @@ use duckdb::Connection;
 use super::columnar_files::remove_partial;
 use super::columnar_key::ColumnarKey;
 use super::workbook::{CELL_TEXT, Declared, stage_sheet};
-use crate::runtime::dirs::{Dirs, configure_spill};
+use crate::runtime::dirs::{Dirs, configure_spill, duckdb_config};
 use crate::runtime::mount::engine_version;
 use crate::shared::sql::quote_ident;
 
@@ -63,8 +63,9 @@ pub fn import_workbook(path: &Path, sheets: &[String], cache_dir: &Path) -> Resu
 
 /// The connection an import writes `partial` through, spilling under `cache_dir`.
 fn import_connection(partial: &Path, cache_dir: &Path) -> Result<Connection> {
-    let conn = Connection::open(partial).context("could not create the workbook cache")?;
-    conn.execute_batch("SET memory_limit = '1GiB'")?;
+    let conn = Connection::open_with_flags(partial, duckdb_config()?)
+        .context("could not create the workbook cache")?;
+    conn.execute_batch("SET memory_limit = '1GiB'; SET max_temp_directory_size = '32GiB'")?;
     let dirs = Dirs {
         data: cache_dir.to_owned(),
         cache: cache_dir.to_owned(),

@@ -75,3 +75,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl23-b3-review | SPL-23 b3 | review | opus-high | briefs/spl23-b3-review.md | verdict fix: P1 debug self-test; P2s |
 | spl23-b3-fix1 | SPL-23 b3 | fix P1 + P2-1 | sonnet-medium | briefs/spl23-b3-fix1.md | done; dev self-test exit 0 |
 | spl23-b3-recheck1 | SPL-23 b3 | recheck | opus-high | briefs/spl23-b3-recheck1.md | verdict ship; dev + bundled-mode self-test exit 0 |
+| spl23-b4-tests | SPL-23 b4 DuckDB hardening | tests first | opus-high | briefs/spl23-b4-tests.md | done; 10 red + 2 guards; rulings L59 |
+| spl23-b4-code | SPL-23 b4 | code | opus-high | briefs/spl23-b4-code.md | done; 10 green; core full pass |
+| spl23-b4-review | SPL-23 b4 | review | opus-high | briefs/spl23-b4-review.md | ship; 3 P2; gate full PASSED |
+| spl23-b4-fix1 | SPL-23 b4 | P2-2 spill Arc, P2-3 cap | sonnet-medium | briefs/spl23-b4-fix1.md | done; gates green |
+| spl23-b4-recheck1 | SPL-23 b4 | recheck | opus-high | briefs/spl23-b4-recheck1.md | ship; N1 test gap accepted (L61) |

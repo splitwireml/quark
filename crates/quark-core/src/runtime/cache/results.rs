@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 
 use super::result_build::{self, finish, supersede_builds};
 use crate::relation::request::QueryRequest;
+use crate::runtime::dirs::EngineSpill;
 use crate::runtime::mount::ViewInfo;
 
 /// Result tables per engine: only Building and Ready entries take a slot.
@@ -53,6 +54,8 @@ pub struct ResultCache {
     dropped: Vec<String>,
     /// The newest build's thread; older builds were interrupted and finish on their own.
     build: Option<JoinHandle<()>>,
+    /// The engine's spill folder, which each build's clone holds until it closes.
+    spill: Option<Arc<EngineSpill>>,
 }
 
 impl Default for ResultCache {
@@ -101,7 +104,12 @@ impl ResultCache {
             entries: Arc::new(Mutex::new(Vec::with_capacity(capacity + SEEN_CAPACITY))),
             dropped: Vec::new(),
             build: None,
+            spill: None,
         }
+    }
+
+    pub(crate) fn hold_spill(&mut self, spill: Arc<EngineSpill>) {
+        self.spill = Some(spill);
     }
 
     pub fn note_request(&mut self, key: &str) -> ResultAction {
@@ -145,7 +153,15 @@ impl ResultCache {
         ordered_sql: &str,
         params: Vec<Value>,
     ) {
-        let build = result_build::start(conn, &self.entries, key, table, ordered_sql, params);
+        let build = result_build::start(
+            conn,
+            &self.entries,
+            self.spill.clone(),
+            key,
+            table,
+            ordered_sql,
+            params,
+        );
         if build.is_some() {
             self.build = build;
         }

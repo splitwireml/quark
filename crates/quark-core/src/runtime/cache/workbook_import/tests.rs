@@ -339,6 +339,16 @@ fn the_import_connection_limits_duckdb_memory_to_one_gib() {
     assert_eq!(memory_limit(&conn), memory_limit(&one_gib));
 }
 
+/// Review P2-3 (ledger L33, L60): the import connection spills at most 32 GiB.
+#[test]
+fn the_import_connection_caps_spilling_at_32_gib() {
+    let dir = tempfile::tempdir().unwrap();
+    let conn = import_connection(&dir.path().join("partial.duckdb"), dir.path()).unwrap();
+    let sql = "SELECT current_setting('max_temp_directory_size')";
+    let cap: String = conn.query_row(sql, [], |row| row.get(0)).unwrap();
+    assert_eq!(cap, "32.0 GiB");
+}
+
 #[test]
 fn the_import_connection_spills_under_the_cache_directory() {
     let dir = tempfile::tempdir().unwrap();

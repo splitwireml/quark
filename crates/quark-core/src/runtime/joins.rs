@@ -13,7 +13,7 @@ use crate::error::ApiResult;
 use crate::relation::describe::DatasetInfo;
 use crate::runtime::Dirs;
 use crate::runtime::cache::responses::source_files;
-use crate::runtime::dirs::{configure_spill, lock_down_paths};
+use crate::runtime::dirs::{configure_engine_spill, duckdb_config, lock_down_paths};
 use crate::runtime::engine::{Engine, EngineKind};
 use crate::runtime::mount::workbook::{attach_sheet, is_workbook};
 use crate::runtime::mount::{
@@ -73,8 +73,10 @@ impl AppState {
         right: (&SourceRecord, &DatasetInfo),
     ) -> ApiResult<(String, Arc<Engine>)> {
         let dirs = &self.0.dirs;
-        let conn = Connection::open_in_memory().map_err(invalid_value)?;
-        configure_spill(&conn, dirs).map_err(invalid_value)?;
+        let conn = duckdb_config()
+            .and_then(Connection::open_in_memory_with_flags)
+            .map_err(invalid_value)?;
+        let spill = configure_engine_spill(&conn, dirs).map_err(invalid_value)?;
         let mut allowed = Vec::new();
         let mut files = Vec::new();
         for (schema, (source, item)) in [("left_source", left), ("right_source", right)] {
@@ -89,6 +91,7 @@ impl AppState {
             node_id: id.clone(),
         };
         let mut engine = Engine::new(kind, conn).map_err(invalid_value)?;
+        engine.hold_spill(spill);
         engine.cache_dir.clone_from(&dirs.cache);
         engine.source_files = files;
         Ok((id, Arc::new(engine)))

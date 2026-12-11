@@ -8,7 +8,7 @@ use super::model::{ExportFormat, JsonLayout};
 use super::service::{PreparedSheet, invalid_query};
 use super::stream::for_each_batch;
 use crate::error::{ApiError, ApiResult};
-use crate::runtime::dirs::lock_down_dirs;
+use crate::runtime::dirs::{duckdb_config, lock_down_dirs};
 use crate::shared::columns::ColumnMeta;
 use crate::shared::sql::{quote_ident, sql_string};
 
@@ -32,7 +32,9 @@ pub(super) fn write_copy(
             "{label} export requires unique column names"
         )));
     }
-    let writer = Connection::open_in_memory().map_err(copy_failed)?;
+    let writer = duckdb_config()
+        .and_then(Connection::open_in_memory_with_flags)
+        .map_err(copy_failed)?;
     lock_down_dirs(&writer, &[dir.to_string_lossy().into_owned()]).map_err(|error| {
         tracing::error!(%error, "could not lock down the export writer");
         ApiError::internal("Internal error")

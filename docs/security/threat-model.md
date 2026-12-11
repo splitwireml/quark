@@ -202,6 +202,8 @@ On DuckDB 1.5.4 after `SET enable_external_access = false`, the statements `SET 
 
 **Test that fails today.** In `runtime/dirs/tests.rs`, after `lock_down_paths(&conn, &[])`, `SET memory_limit = '1GB'` must fail and `current_setting('autoinstall_known_extensions')` must be false. Today the `SET` succeeds.
 
+**Residual.** DuckDB 1.5.4 still accepts some PRAGMAs and client-only SETs after the lock (`PRAGMA enable_verification`, `disable_optimizer`, `enable_profiling` with no argument, `force_checkpoint`; `SET search_path`, `SET schema`, `SET variable`), because they write the client config without going through it. That is upstream, and `check_select` refuses PRAGMA and SET from user SQL, so none is reachable today.
+
 ### SEC-7: P2. Failure logs keep cell values and absolute paths for three days
 
 **Where.** `crates/quark-core/src/http/mod.rs:62-68` logs each failure's `detail`. Details carry DuckDB's error text through `relation/target.rs:38-46` and `runtime/sources.rs:22-24`, which sends `format!("{error:#}")`. Logs rotate daily and the newest three files are kept (`src-tauri/src/lib.rs:92-96`).
