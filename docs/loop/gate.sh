@@ -3,6 +3,7 @@
 #   gate.sh quick [cargo-test-filter ...]   build, fmt, clippy, named core tests
 #   gate.sh full                            everything CI's core, lint and frontend jobs run
 set -euo pipefail
+export PATH="$HOME/.cargo/bin:$PATH"  # rustup before Homebrew rust, so rust-toolchain.toml applies
 cd "$(git rev-parse --show-toplevel)"
 mode=${1:-quick}; shift || true
 step() { printf '\n== %s\n' "$*"; }
