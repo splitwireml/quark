@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 mode=${1:-quick}; shift || true
 step() { printf '\n== %s\n' "$*"; }
-[ -f frontend/dist/index.html ] || { step frontend build (needed by src-tauri); (cd frontend && npm ci --silent && npm run build); }
+[ -f frontend/dist/index.html ] || { step "frontend build (needed by src-tauri)"; (cd frontend && npm ci --silent && npm run build); }
 step fmt;    cargo fmt --all --check
 step clippy; cargo clippy --workspace --all-targets --locked -- -D warnings
 if [ "$mode" = full ]; then
