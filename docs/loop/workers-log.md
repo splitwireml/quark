@@ -20,3 +20,11 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl25-small-review | SPL-25 #52 #45 | review | sol-high | briefs/spl25-small-review.md | ship, no findings; found architecture test red at HEAD (filter ran 0 tests) |
 | spl25-arch-fix | SPL-25 locks follow-up | code | terra-medium | briefs/spl25-arch-fix.md | done; runtime fixtures; red proof ok |
 | spl25-arch-review | SPL-25 locks follow-up | review | sol-high | briefs/spl25-arch-review.md | ship, no findings |
+| spl21-tests | SPL-21 sort ties | tests first | opus-high | briefs/spl21-tests.md | done; 5 tests fail 10/10; width case needed ruling (L22, L23) |
+| gate-mid | all | full gate, clean worktree @18cb8f6 | bash | - | PASSED: core lib ok. 461 passed, pytest rust 133/py 149, frontend ok |
+| spl21-code | SPL-21 sort ties | code | sol-xhigh | briefs/spl21-code.md | done; rowid late fetch; core 504, pytest 121/137; L22/L24 pass |
+| spl21-review | SPL-21 sort ties | review | astra-max | briefs/spl21-review.md | verdict fix: R1 P1 unstable non-rowwise SQL fallback; R2 P2 stats identity |
+| spl21-fix1 | SPL-21 sort ties | fix R1 R2 | sol-xhigh | briefs/spl21-fix1.md | done; L27 all-column fallback, canonical stats id; core 508 |
+| spl21-recheck1 | SPL-21 sort ties | recheck | astra-max | briefs/spl21-recheck1.md | R1 R2 fixed; new R3 P1 NOCASE collation; verdict fix |
+| spl21-fix2 | SPL-21 sort ties | fix R3 | sol-high | briefs/spl21-fix2.md | done; COLLATE binary VARCHAR tie-breaks; core 510 |
+| spl21-recheck2 | SPL-21 sort ties | recheck | astra-max | briefs/spl21-recheck2.md | R3 fixed; R4 P2 conditional (accepted, L29) |

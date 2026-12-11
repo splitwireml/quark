@@ -51,7 +51,12 @@ pub fn run_page(
 ) -> ApiResult<PageBody> {
     let started = Instant::now();
     request.validate()?;
-    let resolved = resolve_query(conn, target, !request.dedupe_columns.is_empty())?;
+    let resolved = resolve_query(
+        conn,
+        target,
+        !request.dedupe_columns.is_empty(),
+        !request.sorts.is_empty(),
+    )?;
     let built = build_with_rowid(
         &resolved.table,
         &resolved.display_table,
@@ -62,8 +67,18 @@ pub fn run_page(
     let unprocessable =
         |error: duckdb::Error| ApiError::unprocessable(format!("{}{error}", resolved.error_prefix));
 
-    let mut params = resolved.lead.clone();
-    params.extend(built.params.iter().cloned());
+    let mut relation_params = resolved.lead.clone();
+    relation_params.extend(built.params.iter().cloned());
+    let params = if resolved.rowid_table.is_some() {
+        built.params.clone()
+    } else {
+        relation_params.clone()
+    };
+    let relation_params = if request.dedupe_columns.is_empty() {
+        &relation_params
+    } else {
+        &params
+    };
     let has_controls = !request.filters.is_empty()
         || !request.sorts.is_empty()
         || !request.dedupe_columns.is_empty();
@@ -106,17 +121,21 @@ pub fn run_page(
         _ => (
             built.relation.as_str(),
             built.ordered.as_str(),
-            params.as_slice(),
+            relation_params.as_slice(),
         ),
     };
 
-    let key = stats_key(&built.relation, &params);
+    let key = stats_key(&built.relation, relation_params);
     let cached = engine.stats().get(&key);
     let stats = match cached {
         Some(stats) => stats,
         None => {
             // Profile the projected source too: replacements can introduce nulls in any column.
-            let source = if let Some(table) = &resolved.rowid_table {
+            let source = if let Some(table) = resolved
+                .rowid_table
+                .as_ref()
+                .filter(|_| !request.dedupe_columns.is_empty())
+            {
                 let source_key = stats_key(table, &[]);
                 let cached = engine.stats().get(&source_key);
                 Some(match cached {
@@ -150,7 +169,12 @@ pub fn run_page(
     } else {
         None
     };
-    let fetched = fetch_page(conn, ordered, page, &resolved.columns, bound, request)
+    let page_params = if saved.is_some() {
+        &[]
+    } else {
+        params.as_slice()
+    };
+    let fetched = fetch_page(conn, ordered, page, &resolved.columns, page_params, request)
         .map_err(unprocessable)?;
     if let ResultAction::StartBuild(table) = &action {
         let primary = engine.primary();

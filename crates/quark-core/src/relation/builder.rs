@@ -3,7 +3,7 @@
 use serde_json::Value;
 use std::collections::HashSet;
 
-use super::request::{Connector, Direction, Filter, QueryRequest};
+use super::request::{Connector, Filter, QueryRequest};
 use crate::error::{ApiError, ApiResult};
 use crate::shared::columns::ColumnMeta;
 use crate::shared::literal::literal;
@@ -11,9 +11,9 @@ use crate::shared::sql::quote_ident;
 use crate::shared::types::is_text;
 
 mod dedupe;
+mod sorts;
 
-/// The SQL for one request: a filtered relation, its ordered form, the bound
-/// parameters, and a display form with the parameters inlined as literals.
+/// A filtered relation, ordered query, parameters and SQL with inlined literals.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuiltQuery {
     pub relation: String,
@@ -123,8 +123,7 @@ fn clause(
     }
 }
 
-/// Builds the filtered, deduplicated and sorted SQL for `request` over `table`.
-/// `display_table` stands in for `table` in the display form.
+/// Builds filtered, deduplicated, sorted SQL; `display_table` names its public source.
 pub fn build_query(
     table: &str,
     display_table: &str,
@@ -161,31 +160,26 @@ pub(crate) fn build_with_rowid(
     }
 
     let mut seen = HashSet::new();
-    let is_valid_dedupe = request
+    if !request
         .dedupe_columns
         .iter()
-        .all(|key| columns.iter().any(|meta| meta.name == *key) && seen.insert(key.as_str()));
-    if !is_valid_dedupe {
+        .all(|key| columns.iter().any(|meta| meta.name == *key) && seen.insert(key.as_str()))
+    {
         return Err(ApiError::unprocessable("Invalid dedupe column"));
     }
-    let mut orders = Vec::with_capacity(request.sorts.len());
-    for sort in &request.sorts {
-        if !columns.iter().any(|meta| meta.name == sort.column) {
-            return Err(ApiError::unprocessable("Invalid sort column"));
-        }
-        let direction = match sort.direction {
-            Direction::Asc => "ASC",
-            Direction::Desc => "DESC",
-        };
-        orders.push(format!("{} {direction}", quote_ident(&sort.column)));
-    }
+    let mut orders = sorts::terms(columns, request)?;
 
     let (where_sql, where_shown) = match folded {
         Some((sql, shown)) => (format!(" WHERE {sql}"), format!(" WHERE {shown}")),
         None => (String::new(), String::new()),
     };
     let mut page = None;
-    let (relation, display_relation, select) = if request.dedupe_columns.is_empty() {
+    let plain = request.dedupe_columns.is_empty() && (orders.is_empty() || rowid_table.is_none());
+    let (relation, display_relation, select) = if plain {
+        // Unordered numbering cannot stabilize grouped/joined SQL across executions (L27).
+        if !orders.is_empty() {
+            orders.extend(sorts::tie_breaks(columns));
+        }
         (
             format!("(SELECT * FROM {table}{where_sql})"),
             format!("(SELECT * FROM {display_table}{where_shown})"),
@@ -194,16 +188,18 @@ pub(crate) fn build_with_rowid(
     } else {
         let position = dedupe::position(columns);
         orders.push(format!("{position} ASC"));
-        let keys: Vec<String> = request
+        let ordering = orders.join(", ");
+        let keys = request
             .dedupe_columns
             .iter()
             .map(|key| quote_ident(key))
-            .collect();
-        let qualify = format!(
-            " QUALIFY row_number() OVER (PARTITION BY {} ORDER BY {}) = 1",
-            keys.join(", "),
-            orders.join(", ")
-        );
+            .collect::<Vec<_>>()
+            .join(", ");
+        let qualify = if keys.is_empty() {
+            String::new()
+        } else {
+            format!(" QUALIFY row_number() OVER (PARTITION BY {keys} ORDER BY {ordering}) = 1")
+        };
         let numbered = |source: &str, filters: &str| {
             format!(
                 "(SELECT * FROM (SELECT row_number() OVER () AS {position}, * FROM {source}{filters}){qualify})"
@@ -211,14 +207,8 @@ pub(crate) fn build_with_rowid(
         };
         let relation = match rowid_table {
             Some(cache) => {
-                let (relation, query) = dedupe::cached(
-                    cache,
-                    columns,
-                    &position,
-                    &where_sql,
-                    &qualify,
-                    &orders.join(", "),
-                );
+                let (relation, query) =
+                    dedupe::cached(cache, columns, &position, &where_sql, &qualify, &ordering);
                 page = Some(query);
                 relation
             }
@@ -238,7 +228,11 @@ pub(crate) fn build_with_rowid(
     Ok(BuiltQuery {
         ordered: format!("SELECT {select} FROM {relation}{order}"),
         display: format!("SELECT {select} FROM {display_relation}{order}"),
-        relation,
+        relation: if request.dedupe_columns.is_empty() {
+            format!("(SELECT * FROM {table}{where_sql})")
+        } else {
+            relation
+        },
         params,
         page,
     })

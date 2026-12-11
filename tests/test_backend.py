@@ -819,7 +819,7 @@ def test_sql_result_controls_filter_sort_categories_and_profile(client):
     assert response.status_code == 200, response.text
     assert response.json()["rows"] == [{"category": "a", "total": 30.0}]
     assert 'WHERE "category" = \'a\'' in response.json()["sql"]
-    assert response.json()["sql"].endswith('ORDER BY "total" DESC')
+    assert 'ORDER BY "total" DESC' in response.json()["sql"]
 
     values = client.post(base + "/columns/category/values?search=b", json={"sql": sql})
     assert values.status_code == 200, values.text

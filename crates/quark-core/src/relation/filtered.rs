@@ -21,7 +21,7 @@ pub struct Relation {
 /// Resolves `target` and applies the request's filters and dedupe. Sorts on unknown columns are
 /// dropped; the rest only choose which row a dedupe keeps, as the View's page does.
 pub fn filtered(conn: &Connection, target: &Target, request: &QueryRequest) -> ApiResult<Relation> {
-    let resolved = resolve_query(conn, target, !request.dedupe_columns.is_empty())?;
+    let resolved = resolve_query(conn, target, !request.dedupe_columns.is_empty(), false)?;
     let known_sorts = QueryRequest {
         sorts: request
             .sorts
@@ -38,7 +38,11 @@ pub fn filtered(conn: &Connection, target: &Target, request: &QueryRequest) -> A
         &known_sorts,
         resolved.rowid_table.as_deref(),
     )?;
-    let mut params = resolved.lead;
+    let mut params = if resolved.rowid_table.is_some() && !request.dedupe_columns.is_empty() {
+        Vec::new()
+    } else {
+        resolved.lead
+    };
     params.extend(built.params);
     Ok(Relation {
         sql: built.relation,

@@ -22,7 +22,7 @@ pub(crate) struct Resolved {
     pub(crate) table: String,
     pub(crate) display_table: String,
     pub(crate) columns: Vec<ColumnMeta>,
-    /// Flat-file cache table or row-wise projection carrying its rowid, for dedupe only.
+    /// Table or cached projection carrying physical rowids for dedupe or sorts.
     pub(crate) rowid_table: Option<String>,
     /// Parameters for placeholders inside `table`, bound before the filters'.
     pub(crate) lead: Vec<Value>,
@@ -46,13 +46,14 @@ pub(crate) fn describe_error(error: duckdb::Error) -> ApiError {
 }
 
 pub(crate) fn resolve(conn: &Connection, target: &Target) -> ApiResult<Resolved> {
-    resolve_query(conn, target, false)
+    resolve_query(conn, target, false, false)
 }
 
 pub(crate) fn resolve_query(
     conn: &Connection,
     target: &Target,
     dedupe: bool,
+    sorted: bool,
 ) -> ApiResult<Resolved> {
     match target {
         Target::Dataset(id) => {
@@ -64,13 +65,16 @@ pub(crate) fn resolve_query(
             let table = format!("{}.{}", quote_ident(&item.schema), quote_ident(&item.name));
             let columns = describe(conn, &table, &[]).map_err(internal)?;
             // A real column named rowid shadows DuckDB's physical row id.
-            let rowid_table = if dedupe
-                && item.kind == "VIEW"
+            let rowid_table = if (dedupe || sorted)
                 && !columns
                     .iter()
                     .any(|meta| meta.name.eq_ignore_ascii_case("rowid"))
             {
-                cache_table(conn, &item.schema, &item.name)?
+                match item.kind.as_str() {
+                    "VIEW" => cache_table(conn, &item.schema, &item.name)?,
+                    "TABLE" if !dedupe => Some(table.clone()),
+                    _ => None,
+                }
             } else {
                 None
             };
@@ -97,16 +101,13 @@ pub(crate) fn resolve_query(
                 plain_sql: Some(sql.clone()),
                 error_prefix: "Invalid SQL query: ",
             };
-            if dedupe
+            if (dedupe || sorted)
                 && !resolved
                     .columns
                     .iter()
                     .any(|meta| meta.name.eq_ignore_ascii_case("rowid"))
             {
                 resolved.rowid_table = projection::cached(conn, parsed, &resolved.columns)?;
-                if resolved.rowid_table.is_some() {
-                    resolved.lead.clear();
-                }
             }
             Ok(resolved)
         }
