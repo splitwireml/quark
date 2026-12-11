@@ -44,3 +44,16 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl23-b1-recheck1 | SPL-23 b1 | recheck | astra-high | briefs/spl23-b1-recheck1.md | f1,f3 fixed; f2 open (escaped keys); run-block FP; verdict fix |
 | spl23-b1-fix2 | SPL-23 b1 | fix f2 via YAML parse | sol-medium | briefs/spl23-b1-fix2.md | done; 27 pass; quick ok |
 | spl23-b1-recheck2 | SPL-23 b1 | recheck | astra-high | briefs/spl23-b1-recheck2.md | all fixed; 48 YAML probes; verdict ship |
+| spl23-b2-tests | SPL-23 b2 XLSX budget | tests first | opus-high | briefs/spl23-b2-tests.md | done; 4 red, 3 guards |
+| spl23-b2-code | SPL-23 b2 XLSX budget | code | sol-high | briefs/spl23-b2-code.md | done; core 518; +3 ms open |
+| spl23-b2-review | SPL-23 b2 | review | astra-xhigh | briefs/spl23-b2-review.md | blocked by OpenAI cyber filter, no report (L38) |
+| spl23-b2-review2 | SPL-23 b2 | review (replacement) | opus-high | briefs/spl23-b2-review.md | verdict fix: P0 rels relocation; P1 cell buffering; 3 P2; SEC-18 found |
+| spl23-b2-fix1 | SPL-23 b2 | fix P0 P1 P2s | opus-high | briefs/spl23-b2-fix1.md | done; all fixed with tests; core lib 480 |
+| spl23-b2-recheck1 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck1.md | P0 + P2s fixed; P1 open (split events); N1 P1 to 2b; N2 N3 P2; verdict fix |
+| spl23-b2-fix2 | SPL-23 b2 | fix P1 N2 N3 | opus-high | briefs/spl23-b2-fix2.md | done; element cap via quick-xml tee; core 534 |
+| spl23-b2-recheck2 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck2.md | split + N2 N3 fixed; P1-a desync; P1-b uniqueCount abort; P1-c width; verdict fix |
+| spl23-b2-fix3 | SPL-23 b2 | fix P1-a P1-b P2-b | opus-high | briefs/spl23-b2-fix3.md | done; 384-case differential; core 538; flagged definedName |
+| spl23-b2-fix4 | SPL-23 b2 | workbook.xml limit | sonnet-medium | briefs/spl23-b2-fix4.md | done; red then green; full core pass |
+| spl23-b2-recheck3 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck3.md | all prior fixed; no new desync; P1-d OLE polyglot; P2-c; verdict fix |
+| spl23-b2-fix5 | SPL-23 b2 | OLE reject + 1536 cases | sonnet-medium | briefs/spl23-b2-fix5.md | done; core 540 |
+| spl23-b2-recheck4 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck4.md | verdict ship; P2-d (422 mapping test) to 2b |

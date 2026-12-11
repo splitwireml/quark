@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 use std::fs::File;
-use std::io::BufReader;
+use std::io::{BufReader, Seek};
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
@@ -11,6 +11,9 @@ use duckdb::{Connection, appender_params_from_iter};
 
 use crate::shared::sql::quote_ident;
 
+use self::check::check;
+pub use self::check::{BUDGET, Budget};
+pub(crate) use self::check::{WorkbookTooLarge, WorkbookUnsupported};
 use self::text::{cell_text, column_letters};
 
 type Book = Xlsx<BufReader<File>>;
@@ -87,7 +90,7 @@ impl<'a> Rows<'a> {
 
 /// The sheet names of a workbook, in workbook order.
 pub fn sheet_names(path: &Path) -> Result<Vec<String>> {
-    let names = open(path)?.sheet_names();
+    let names = open(path, false)?.sheet_names();
     if names.is_empty() {
         bail!("Workbook has no sheets");
     }
@@ -101,7 +104,7 @@ pub fn stage_sheet(
     sheet: &str,
     table: &str,
 ) -> Result<Vec<(String, Declared)>> {
-    let mut book = open(path)?;
+    let mut book = open(path, true)?;
     let reader = book
         .worksheet_cells_reader(sheet)
         .with_context(|| format!("could not read sheet {sheet}"))?;
@@ -179,18 +182,30 @@ pub fn stage_sheet(
     Ok(names.into_iter().zip(declared).collect())
 }
 
-fn open(path: &Path) -> Result<Book> {
+/// Checks the workbook, its sheets too when `with_sheets`, and hands calamine the same open file,
+/// so the file checked is the file read.
+fn open(path: &Path, with_sheets: bool) -> Result<Book> {
     let file = File::open(path).with_context(|| format!("could not open {}", path.display()))?;
-    Xlsx::new(BufReader::new(file)).context("could not read the workbook")
+    let mut reader = BufReader::new(file);
+    check(&mut reader, BUDGET, with_sheets)?;
+    reader.rewind()?;
+    Xlsx::new(reader).context("could not read the workbook")
 }
 
-/// Header cells as column names; a later name equal to an earlier one (ignoring case) gets `_<position>`.
+/// The longest header kept as a column name (ledger L39; Python keeps any length).
+const MAX_HEADER: usize = 255;
+
+/// Header cells as column names; a header over `MAX_HEADER` bytes becomes its column letter, and
+/// a later name equal to an earlier one (ignoring case) gets `_<position>`.
 fn header_names(cells: &[(u32, DataRef<'_>)]) -> Vec<String> {
     let mut used = HashSet::with_capacity(cells.len());
     (0..)
         .zip(cells)
-        .map(|(position, (_, cell))| {
-            let name = cell_text(cell).unwrap_or_default();
+        .map(|(position, (column, cell))| {
+            let mut name = cell_text(cell).unwrap_or_default();
+            if name.len() > MAX_HEADER {
+                name = column_letters(*column);
+            }
             if used.insert(name.to_lowercase()) {
                 name
             } else {
@@ -200,6 +215,12 @@ fn header_names(cells: &[(u32, DataRef<'_>)]) -> Vec<String> {
         .collect()
 }
 
+mod cells;
+mod check;
+#[cfg(test)]
+pub(crate) mod fixtures;
+mod runs;
+mod strings;
 #[cfg(test)]
 mod tests;
 mod text;

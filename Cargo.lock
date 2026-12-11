@@ -3296,6 +3296,7 @@ dependencies = [
  "duckdb",
  "getrandom 0.4.3",
  "http-body-util",
+ "quick-xml 0.41.0",
  "rust_xlsxwriter",
  "serde",
  "serde_json",
@@ -3309,6 +3310,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
+ "zip 8.6.0",
 ]
 
 [[package]]

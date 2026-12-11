@@ -16,7 +16,7 @@ use crate::runtime::mount::import_job;
 use crate::runtime::registry::{
     DEFAULT_PROJECT_ID, ProjectRecord, RawRecord, SourceRecord, save_projects,
 };
-use crate::runtime::state::{AppState, cannot_open};
+use crate::runtime::state::{AppState, open_failed};
 
 /// An uploaded workbook whose sheets are not yet chosen. It lives in memory only.
 #[derive(Debug, Clone)]
@@ -107,7 +107,7 @@ impl AppState {
     }
 
     /// Lists the sheets of the workbook saved at `path` and holds it until they are confirmed.
-    /// A file that cannot be read is deleted and answers 400.
+    /// A rejected file is deleted: over-budget workbooks answer 422, unreadable ones 400.
     pub(crate) fn stage_workbook(
         &self,
         project_id: Option<&str>,
@@ -119,7 +119,7 @@ impl AppState {
             .project(project_id.unwrap_or(DEFAULT_PROJECT_ID))?;
         let sheets = sheet_names(path).map_err(|error| {
             remove_with_retry(path);
-            cannot_open(format!("{error:#}"))
+            open_failed(&error)
         })?;
         let stage = PendingWorkbook {
             id: id.to_owned(),

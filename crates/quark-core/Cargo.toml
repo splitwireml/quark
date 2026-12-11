@@ -9,10 +9,13 @@ anyhow.workspace = true
 arrow = { version = "=58.4.0", default-features = false, features = ["ipc"] }
 axum.workspace = true
 base64.workspace = true
-calamine = "0.36.1"
+# Pinned: the SEC-3 check in runtime/cache/workbook mirrors its readers (ledger L42).
+calamine = "=0.36.1"
 chrono.workspace = true
 duckdb.workspace = true
 getrandom.workspace = true
+# The parser calamine reads workbooks with, so the SEC-3 check sees the same elements.
+quick-xml = "=0.41.0"
 rust_xlsxwriter = { version = "0.99.1", features = ["constant_memory"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -24,6 +27,7 @@ tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
+zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 chrono-tz = "0.10"
