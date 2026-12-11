@@ -34,5 +34,13 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl19-review | SPL-19 downloads | review | astra-xhigh | briefs/spl19-review.md | verdict fix: R1 P1 cleanup ownership; R2-R4 P2 |
 | spl19-fix1 | SPL-19 downloads | fix R1-R4 | sol-high | briefs/spl19-fix1.md | done; mutation shown; self-test ok |
 | spl19-recheck1 | SPL-19 downloads | recheck | astra-xhigh | briefs/spl19-recheck1.md | R1-R4 fixed; no new; verdict ship |
-| spl23-analysis | SPL-23 security | analysis | opus-max | briefs/spl23-analysis.md | running |
+| spl23-analysis | SPL-23 security | analysis | opus-max | briefs/spl23-analysis.md | done; 0 P0, 5 P1 (2 deferred), 12 P2; 6 batches |
 | gate-spl19 | SPL-19 | full gate, clean worktree @39cff4b | bash | - | PASSED: pytest rust 133/py 149, frontend ok |
+| spl23-b1-tests | SPL-23 b1 CI supply chain | tests first | haiku-high | briefs/spl23-b1-tests.md | done; 5 of 8 red |
+| spl23-b1-code | SPL-23 b1 CI supply chain | code | sol-medium | briefs/spl23-b1-code.md | done; 7/8 pytest (1 test false positive, L34); frontend + CLI 2.12.1 ok |
+| spl23-b1-testfix | SPL-23 b1 | test false positive | haiku-high | briefs/spl23-b1-testfix.md | done; 8/8; 3 negative proofs |
+| spl23-b1-review | SPL-23 b1 | review | astra-high | briefs/spl23-b1-review.md | verdict fix: P1 bundle cwd; 2 P2 test gaps |
+| spl23-b1-fix1 | SPL-23 b1 | fix P1 + 2xP2 | sol-medium | briefs/spl23-b1-fix1.md | done; real root build exit 0; 20 controls |
+| spl23-b1-recheck1 | SPL-23 b1 | recheck | astra-high | briefs/spl23-b1-recheck1.md | f1,f3 fixed; f2 open (escaped keys); run-block FP; verdict fix |
+| spl23-b1-fix2 | SPL-23 b1 | fix f2 via YAML parse | sol-medium | briefs/spl23-b1-fix2.md | done; 27 pass; quick ok |
+| spl23-b1-recheck2 | SPL-23 b1 | recheck | astra-high | briefs/spl23-b1-recheck2.md | all fixed; 48 YAML probes; verdict ship |
