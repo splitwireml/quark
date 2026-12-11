@@ -30,3 +30,34 @@ fn a_leading_tilde_expands_to_the_home_passed_in() {
         expand_path(&home.to_string_lossy())
     );
 }
+
+/// #48: `source_path` resolves the path with `canonicalize`, which makes filesystem
+/// syscalls; a slow disk must not hold the catalog lock.
+#[test]
+fn catalog_is_free_while_source_path_resolves_the_path() {
+    use super::source_path;
+    use crate::runtime::state::fixtures::{catalog_free_during, entry, project, started};
+
+    let root = tempfile::tempdir().unwrap();
+    let state = started(
+        root.path(),
+        &[entry(root.path(), "a", Some("p"))],
+        &[project("p")],
+    );
+
+    let reader = state.clone();
+    let (free, path) = catalog_free_during(&state, "canonicalize", move || {
+        source_path(&reader, "p", "a")
+    });
+
+    assert_eq!(
+        path.unwrap()["path"],
+        expand_path(&root.path().join("a.csv").to_string_lossy())
+            .to_string_lossy()
+            .as_ref()
+    );
+    assert!(
+        free,
+        "the catalog stayed locked while source_path canonicalized the path"
+    );
+}

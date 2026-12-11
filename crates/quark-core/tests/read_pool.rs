@@ -6,13 +6,17 @@ use std::fs;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use duckdb::Connection;
+use duckdb::core::{DataChunkHandle, Inserter, LogicalTypeHandle, LogicalTypeId};
+use duckdb::vtab::{BindInfo, InitInfo, TableFunctionInfo, VTab};
 use quark_core::router;
 use quark_core::runtime::AppState;
 use quark_core::runtime::dirs::Dirs;
+use quark_core::runtime::pool::reader_count;
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::runtime::Runtime;
@@ -20,10 +24,46 @@ use tokio::runtime::Runtime;
 const SLOW_SQL: &str = "SELECT sum(i) FROM range(10000000000) t(i)";
 const QUICK_SQL: &str = "SELECT a FROM data";
 
+/// A one-row fixture that acknowledges execution on the request's leased reader.
+struct ReaderEntered;
+
+impl VTab for ReaderEntered {
+    type BindData = String;
+    type InitData = AtomicBool;
+
+    fn bind(bind: &BindInfo) -> Result<String, Box<dyn std::error::Error>> {
+        bind.add_result_column("entered", LogicalTypeId::Varchar.into());
+        Ok(bind.get_parameter(0).to_string())
+    }
+
+    fn init(_: &InitInfo) -> Result<AtomicBool, Box<dyn std::error::Error>> {
+        Ok(AtomicBool::new(false))
+    }
+
+    fn func(
+        info: &TableFunctionInfo<Self>,
+        output: &mut DataChunkHandle,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        if info.get_init_data().swap(true, Ordering::SeqCst) {
+            output.set_len(0);
+        } else {
+            fs::write(info.get_bind_data(), "entered")?;
+            output.flat_vector(0).insert(0, "entered");
+            output.set_len(1);
+        }
+        Ok(())
+    }
+
+    fn parameters() -> Option<Vec<LogicalTypeHandle>> {
+        Some(vec![LogicalTypeId::Varchar.into()])
+    }
+}
+
 /// The API on an ephemeral loopback port, with one database node `legacy`.
 struct Server {
     address: SocketAddr,
     runtime: Option<Runtime>,
+    state: AppState,
 }
 
 impl Server {
@@ -48,10 +88,12 @@ impl Server {
         let runtime = Runtime::new().unwrap();
         let listener = runtime.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
         let address = listener.local_addr().unwrap();
-        runtime.spawn(async move { axum::serve(listener, router(state)).await });
+        let app = router(state.clone());
+        runtime.spawn(async move { axum::serve(listener, app).await });
         Self {
             address,
             runtime: Some(runtime),
+            state,
         }
     }
 
@@ -80,8 +122,12 @@ impl Server {
 
     /// Runs a SQL page request to completion and returns its status and JSON body.
     fn answer_of(&self, sql: &str) -> (u16, Value) {
+        Self::read_answer(self.send_sql(sql))
+    }
+
+    fn read_answer(mut stream: TcpStream) -> (u16, Value) {
         let mut response = String::new();
-        self.send_sql(sql).read_to_string(&mut response).unwrap();
+        stream.read_to_string(&mut response).unwrap();
         let status = response
             .split_whitespace()
             .nth(1)
@@ -152,19 +198,61 @@ fn page_is_served_while_a_slow_query_runs() {
 fn dropped_request_frees_only_its_reader() {
     let root = tempfile::tempdir().unwrap();
     let server = Server::start(root.path());
-    let mut kept = server.send_sql(SLOW_SQL);
-    let dropped = server.send_sql(SLOW_SQL);
-    thread::sleep(Duration::from_millis(500));
-    drop(dropped);
+    server
+        .state
+        .engine_for_node("legacy")
+        .unwrap()
+        .primary()
+        .conn
+        .register_table_function::<ReaderEntered>("reader_entered")
+        .unwrap();
+    let acknowledgements: Vec<_> = (0..reader_count())
+        .map(|index| root.path().join(format!("entered-{index}")))
+        .collect();
+    let mut kept: Vec<_> = acknowledgements
+        .iter()
+        .map(|path| {
+            let path = path.to_string_lossy().replace('\'', "''");
+            server.send_sql(&format!(
+                "SELECT sum(i) FROM range(10000000000) t(i), reader_entered('{path}')"
+            ))
+        })
+        .collect();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while !acknowledgements.iter().all(|path| path.exists()) {
+        assert!(
+            Instant::now() < deadline,
+            "slow queries did not acquire all readers"
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+    for stream in &mut kept {
+        assert!(
+            is_pending(stream),
+            "an acknowledged slow query finished early"
+        );
+    }
+    // All slow queries have entered on readers and remain pending before queuing this page.
+    let mut quick = server.send_sql(QUICK_SQL);
+    assert!(
+        is_pending(&mut quick),
+        "the pool was not full before the drop"
+    );
+    drop(kept.pop().unwrap());
 
-    // Both readers were busy, so this page can only run on the one the dropped request freed.
+    // Every remaining reader stays busy, so only the cancelled request can free this page.
+    quick
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
     let started_at = Instant::now();
-    let (status, _) = server.answer_of(QUICK_SQL);
+    let (status, _) = Server::read_answer(quick);
     let waited = started_at.elapsed();
 
     assert_eq!(status, 200);
-    assert!(waited < Duration::from_secs(1), "waited {waited:?}");
-    assert!(is_pending(&mut kept), "the other query was interrupted");
+    assert!(waited < Duration::from_secs(5), "waited {waited:?}");
+    for (index, stream) in kept.iter_mut().enumerate() {
+        assert!(is_pending(stream), "kept query {index} was interrupted");
+    }
 }
 
 #[test]

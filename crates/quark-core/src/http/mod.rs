@@ -16,7 +16,7 @@ use crate::features::{
 };
 use crate::runtime::AppState;
 
-pub mod deps;
+pub(crate) mod deps;
 mod fallback;
 pub mod secure;
 

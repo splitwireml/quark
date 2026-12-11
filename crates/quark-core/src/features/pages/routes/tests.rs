@@ -5,6 +5,7 @@ use crate::http::deps::blocking;
 use crate::http::router;
 use crate::runtime::AppState;
 use crate::runtime::dirs::Dirs;
+use crate::runtime::state::fixtures::finishes_within;
 use crate::shared::encode::arrow::ARROW_MEDIA_TYPE;
 use crate::shared::ids::dataset_id;
 use arrow::ipc::reader::StreamReader;
@@ -43,6 +44,8 @@ fn app(root: &std::path::Path) -> Router {
     fs::write(dirs.registry_file(), entry.to_string()).unwrap();
     fs::write(dirs.projects_file(), "[]").unwrap();
     let state = AppState::load(dirs).unwrap();
+    // Keep this fixture's engine stable: an import must not evict the poisoned primary.
+    state.shutdown();
     let wedge = Router::new()
         .route("/test/panic/{node_id}", post(panic_while_locked))
         .with_state(state.clone());
@@ -189,14 +192,26 @@ async fn invalid_paging_is_422() {
     }
 }
 
-#[tokio::test]
-async fn panic_does_not_wedge_the_engine() {
-    let root = tempfile::tempdir().unwrap();
-    let app = app(root.path());
+#[test]
+fn panic_does_not_wedge_the_engine() {
+    finishes_within(std::time::Duration::from_secs(10), || {
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        runtime.block_on(async {
+            let root = tempfile::tempdir().unwrap();
+            let app = app(root.path());
 
-    let (status, _, _) = post_json(&app, "/test/panic/legacy", None, json!({})).await;
-    assert_eq!(status, 200);
-    let (status, _, bytes) = post_json(&app, &query_uri(), None, json!({})).await;
-    assert_eq!(status, 200);
-    assert_eq!(as_json(&bytes)["total_rows"], 3);
+            let (status, _, _) = post_json(&app, "/test/panic/legacy", None, json!({})).await;
+            assert_eq!(status, 200);
+            // SQL page classification locks primary, which the panic above poisoned.
+            let (status, _, bytes) = post_json(
+                &app,
+                "/api/nodes/legacy/sql",
+                None,
+                json!({"sql": "SELECT a FROM data"}),
+            )
+            .await;
+            assert_eq!(status, 200);
+            assert_eq!(as_json(&bytes)["total_rows"], 3);
+        });
+    });
 }

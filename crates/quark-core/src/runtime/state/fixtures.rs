@@ -1,7 +1,9 @@
 //! Builders and waiters the runtime tests share.
 
+use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -11,7 +13,7 @@ use crate::error::ApiResult;
 use crate::runtime::dirs::Dirs;
 use crate::runtime::mount::ViewInfo;
 use crate::runtime::registry::SourceRecord;
-use crate::runtime::state::AppState;
+use crate::runtime::state::{AppState, set_pause_hook};
 
 pub(crate) fn dirs(root: &Path) -> Dirs {
     Dirs {
@@ -119,4 +121,86 @@ pub(crate) fn mount_and_wait_for_cache(state: &AppState, caches: usize) -> Vec<V
         cache_files(&state.0.dirs).len() == caches && cached_view_count(state) == views.len()
     });
     views
+}
+
+/// How long a probe waits for the catalog lock before calling it held.
+pub(crate) const LOCK_PROBE: Duration = Duration::from_secs(2);
+
+/// Bounds arrival at a catalog pause point and completion after releasing it.
+const CATALOG_WAIT: Duration = Duration::from_secs(60);
+
+fn thread_finished<T>(handle: &thread::JoinHandle<T>, deadline: Instant) -> bool {
+    while !handle.is_finished() {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(1));
+    }
+    true
+}
+
+/// Bounds the whole action, including runtime teardown and scoped-thread joins.
+pub(crate) fn finishes_within<T: Send + 'static>(
+    limit: Duration,
+    action: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    let deadline = Instant::now() + limit;
+    let handle = thread::spawn(action);
+    // An unfinished handle detaches on panic; joining it would defeat the watchdog.
+    assert!(
+        thread_finished(&handle, deadline),
+        "the test action did not finish within {limit:?}"
+    );
+    handle
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+/// Runs `action` on its own thread and stalls it at its first pause point named `step`.
+/// Meanwhile another thread locks the catalog: returns whether that took under `LOCK_PROBE`,
+/// with the action's result. Every wait is bounded, so a held lock fails the test instead
+/// of hanging it; an action that never reaches `step` panics.
+pub(crate) fn catalog_free_during<T: Send + 'static>(
+    state: &AppState,
+    step: &'static str,
+    action: impl FnOnce() -> T + Send + 'static,
+) -> (bool, T) {
+    let (paused_tx, paused) = mpsc::channel();
+    let (release, release_rx) = mpsc::channel::<()>();
+    let handle = thread::spawn(move || {
+        let is_first = Cell::new(true);
+        set_pause_hook(move |at| {
+            if at == step && is_first.replace(false) {
+                paused_tx.send(()).unwrap();
+                let _ = release_rx.recv_timeout(CATALOG_WAIT);
+            }
+        });
+        action()
+    });
+    if paused.recv_timeout(CATALOG_WAIT).is_err() {
+        drop(release);
+        let finished = handle.is_finished() && handle.join().is_ok();
+        panic!("the action never reached `{step}` (it finished: {finished})");
+    }
+    let (locked_tx, locked) = mpsc::channel();
+    let prober = state.clone();
+    let probe = thread::spawn(move || {
+        drop(prober.catalog());
+        let _ = locked_tx.send(());
+    });
+    let free = locked.recv_timeout(LOCK_PROBE).is_ok();
+    drop(release);
+    // Dropping an unfinished handle detaches it, so even a deadlock cannot hang the test.
+    let deadline = Instant::now() + CATALOG_WAIT;
+    assert!(
+        thread_finished(&handle, deadline),
+        "timed out waiting for the action at `{step}` to finish"
+    );
+    let value = handle.join().unwrap();
+    assert!(
+        thread_finished(&probe, deadline),
+        "timed out waiting for the catalog probe at `{step}` to finish"
+    );
+    probe.join().unwrap();
+    (free, value)
 }

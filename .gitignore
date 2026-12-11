@@ -8,3 +8,4 @@ data/
 cloudflared.log
 .DS_Store
 /target/
+docs/loop/reports/*.log

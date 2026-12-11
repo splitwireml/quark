@@ -66,13 +66,17 @@ pub fn attach_database(
 
 /// The absolute path of a source's file, as `{path}`.
 pub fn source_path(state: &AppState, project_id: &str, source_id: &str) -> ApiResult<Value> {
-    let catalog = state.catalog();
-    catalog.project(project_id)?;
-    let source = catalog
-        .sources_of(project_id)
-        .find(|source| source.id == source_id)
-        .ok_or_else(|| ApiError::not_found("Source not found"))?;
-    let path = expand_path(&source.source.to_string_lossy());
+    let source_path = {
+        let catalog = state.catalog();
+        catalog.project(project_id)?;
+        catalog
+            .sources_of(project_id)
+            .find(|source| source.id == source_id)
+            .ok_or_else(|| ApiError::not_found("Source not found"))?
+            .source
+            .clone()
+    };
+    let path = expand_path(&source_path.to_string_lossy());
     Ok(json!({"path": path.to_string_lossy()}))
 }
 
@@ -94,6 +98,7 @@ pub(crate) fn expand_with_home(raw: &str, home: Option<PathBuf>) -> PathBuf {
     };
     let absolute = std::path::absolute(&expanded).unwrap_or(expanded);
     let components: Vec<Component> = absolute.components().collect();
+    crate::runtime::state::pause_point("canonicalize");
     let Some((mut resolved, rest)) = (1..=components.len()).rev().find_map(|count| {
         let ancestor: PathBuf = components[..count].iter().collect();
         let real = fs::canonicalize(ancestor).ok()?;
