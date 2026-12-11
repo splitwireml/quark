@@ -28,3 +28,9 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl21-recheck1 | SPL-21 sort ties | recheck | astra-max | briefs/spl21-recheck1.md | R1 R2 fixed; new R3 P1 NOCASE collation; verdict fix |
 | spl21-fix2 | SPL-21 sort ties | fix R3 | sol-high | briefs/spl21-fix2.md | done; COLLATE binary VARCHAR tie-breaks; core 510 |
 | spl21-recheck2 | SPL-21 sort ties | recheck | astra-max | briefs/spl21-recheck2.md | R3 fixed; R4 P2 conditional (accepted, L29) |
+| spl19-tests | SPL-19 downloads | tests first | opus-high | briefs/spl19-tests.md | done; 3 Rust + 6 frontend red; self-test plan |
+| gate-spl21 | SPL-21 | full gate, clean worktree @b45c601 | bash | - | PASSED: pytest rust 133/py 149, frontend ok |
+| spl19-code | SPL-19 downloads | code | opus-high | briefs/spl19-code.md | done; self-test exit 0 locally; gates green |
+| spl19-review | SPL-19 downloads | review | astra-xhigh | briefs/spl19-review.md | verdict fix: R1 P1 cleanup ownership; R2-R4 P2 |
+| spl19-fix1 | SPL-19 downloads | fix R1-R4 | sol-high | briefs/spl19-fix1.md | done; mutation shown; self-test ok |
+| spl19-recheck1 | SPL-19 downloads | recheck | astra-xhigh | briefs/spl19-recheck1.md | R1-R4 fixed; no new; verdict ship |

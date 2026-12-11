@@ -1,5 +1,6 @@
 //! Transport self-test: with `QUARK_SELF_TEST=1` the page calls the guarded API from inside the
-//! webview, and the process exits 0 once the API saw the final request or 1 after 30 seconds.
+//! webview and saves a blob download, and the process exits 0 once the API saw the final request
+//! or 1 after 30 seconds.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,27 +14,47 @@ use tauri::{AppHandle, Runtime, WebviewWindow};
 const TIMEOUT: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(100);
 
-/// Runs in the page: an authenticated read, then a POST that tells the API the transport works.
+/// Runs in the page: an authenticated read, then a blob export download. Once the download
+/// handler reports that download saved, a POST tells the API the whole path works.
 const SCRIPT: &str = "(async () => {
   const { base, token } = window.__QUARK_API__;
   const headers = { Authorization: `Bearer ${token}` };
   const projects = await fetch(`${base}/api/projects`, { headers });
   if (!projects.ok) throw new Error(`GET /api/projects answered ${projects.status}`);
   await projects.json();
-  const done = await fetch(`${base}/api/self-test`, { method: 'POST', headers });
-  if (!done.ok) throw new Error(`POST /api/self-test answered ${done.status}`);
+  const url = URL.createObjectURL(new Blob(['quark,self-test\\n'], { type: 'text/csv' }));
+  window.__quarkDownloadFinished = async (event) => {
+    if (event.url !== url || !event.success) return;
+    URL.revokeObjectURL(url);
+    const done = await fetch(`${base}/api/self-test`, { method: 'POST', headers });
+    if (!done.ok) throw new Error(`POST /api/self-test answered ${done.status}`);
+  };
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = __SELF_TEST_FILENAME__;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
 })();";
 
 #[derive(Clone)]
 pub(crate) struct SelfTest {
     passed: Arc<AtomicBool>,
+    pub(crate) download_name: String,
 }
 
 impl SelfTest {
-    pub(crate) fn from_env() -> Option<Self> {
-        (std::env::var_os("QUARK_SELF_TEST")? == "1").then(|| Self {
+    pub(crate) fn from_env() -> crate::SetupResult<Option<Self>> {
+        if std::env::var_os("QUARK_SELF_TEST").is_none_or(|value| value != "1") {
+            return Ok(None);
+        }
+        Ok(Some(Self {
             passed: Arc::new(AtomicBool::new(false)),
-        })
+            download_name: format!(
+                "quark-self-test-{}.csv",
+                quark_core::http::secure::generate_token()?
+            ),
+        }))
     }
 
     /// Adds the route; call before `secure` wraps the router so the same guards apply.
@@ -64,8 +85,12 @@ impl SelfTest {
 }
 
 /// Starts the page-side checks once the page has loaded.
-pub(crate) fn run_in<R: Runtime>(window: &WebviewWindow<R>) {
-    if let Err(error) = window.eval(SCRIPT) {
+pub(crate) fn run_in<R: Runtime>(window: &WebviewWindow<R>, filename: &str) {
+    let script = SCRIPT.replace(
+        "__SELF_TEST_FILENAME__",
+        &serde_json::json!(filename).to_string(),
+    );
+    if let Err(error) = window.eval(script) {
         tracing::error!(%error, "could not start the transport self-test");
     }
 }

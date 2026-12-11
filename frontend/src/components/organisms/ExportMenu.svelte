@@ -13,6 +13,8 @@
     loading: boolean;
     exporting: boolean;
     error: string;
+    /** The finished export's message; while set, the panel shows it in place of the formats. */
+    saved: string;
     setFormat: (format: ExportFormat) => void;
     setJsonLayout: (layout: JsonLayout) => void;
     onToggle: (key: string, checked: boolean) => void;
@@ -21,7 +23,7 @@
   };
 
   let {
-    open, current, options, selectedKeys, loading, exporting, error,
+    open, current, options, selectedKeys, loading, exporting, error, saved,
     setFormat, setJsonLayout, onToggle, onExport, onClose
   }: Props = $props();
 
@@ -30,6 +32,8 @@
   let pane = $state<'root' | 'sheets' | 'json'>('root');
   let paneHeight = $state(0);
   let measured = $state(false);
+  // True when the root pane follows a result, so it unfolds from that row instead of sliding back.
+  let fromSaved = $state(false);
 
   let sources = $derived([...new Set(options.map((option) => option.source))]);
   let sheetCount = $derived(selectedKeys.length);
@@ -39,6 +43,14 @@
     if (open) return;
     pane = 'root';
     measured = false;
+    fromSaved = false;
+  });
+
+  // The result answers for the whole surface; whatever pane it came from, it returns to the root.
+  $effect(() => {
+    if (!saved) return;
+    pane = 'root';
+    fromSaved = true;
   });
 
   // Height is animated, so the first measurement must land before transitions start.
@@ -60,6 +72,7 @@
 
   function backToRoot() {
     setFormat('csv');
+    fromSaved = false;
     pane = 'root';
   }
 
@@ -71,6 +84,7 @@
 
   function onDismiss(reason: 'escape' | 'outside') {
     if (exporting) return;
+    if (saved) { onClose(); return; }
     if (reason === 'escape' && pane !== 'root') { backToRoot(); return; }
     onClose();
   }
@@ -88,8 +102,16 @@
     style:height={paneHeight ? `${paneHeight}px` : undefined}
   >
     <div class="pane" bind:clientHeight={paneHeight}>
-      {#if pane === 'root'}
-        <div class="rows" data-pane="root">
+      <!-- The clicked format answers in place: the panel morphs down to the result row. -->
+      {#if saved}
+        <div class="rows" data-pane="saved">
+          <p class="row saved" role="status">
+            <Icon name="download" size={14} />
+            <span class="title">{saved}</span>
+          </p>
+        </div>
+      {:else if pane === 'root'}
+        <div class="rows" data-pane="root" class:from-saved={fromSaved}>
           <button type="button" class="row" onclick={() => exportNow('csv')} disabled={!current || exporting}>
             <Icon name="file" size={14} />
             <span class="text">
@@ -222,6 +244,11 @@
   .shapes { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--line-soft); }
 
   @keyframes pane-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+  /* Back from the result, the choices unfold down out of its row while the frame grows. */
+  .rows.from-saved { animation-name: unfold; animation-duration: 180ms; }
+  @media (prefers-reduced-motion: reduce) { .rows.from-saved { animation: none; } }
+
+  @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   @keyframes pane-in-back { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 
   .row {
@@ -239,6 +266,8 @@
   }
   .row:hover:not(:disabled) { background: var(--surface-hover); color: var(--action); }
   .row:disabled { opacity: 0.5; }
+  .saved { margin: 0; color: var(--action); }
+  .saved .title { overflow-wrap: anywhere; }
   .text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .title { font-size: 12.5px; font-weight: 500; color: var(--ink); }
   .sub { font: 10.5px var(--font-mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
