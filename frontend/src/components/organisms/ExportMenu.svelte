@@ -32,6 +32,8 @@
   let pane = $state<'root' | 'sheets' | 'json'>('root');
   let paneHeight = $state(0);
   let measured = $state(false);
+  // True when the root pane follows a result, so it unfolds from that row instead of sliding back.
+  let fromSaved = $state(false);
 
   let sources = $derived([...new Set(options.map((option) => option.source))]);
   let sheetCount = $derived(selectedKeys.length);
@@ -41,6 +43,14 @@
     if (open) return;
     pane = 'root';
     measured = false;
+    fromSaved = false;
+  });
+
+  // The result answers for the whole surface; whatever pane it came from, it returns to the root.
+  $effect(() => {
+    if (!saved) return;
+    pane = 'root';
+    fromSaved = true;
   });
 
   // Height is animated, so the first measurement must land before transitions start.
@@ -62,6 +72,7 @@
 
   function backToRoot() {
     setFormat('csv');
+    fromSaved = false;
     pane = 'root';
   }
 
@@ -100,7 +111,7 @@
           </p>
         </div>
       {:else if pane === 'root'}
-        <div class="rows" data-pane="root">
+        <div class="rows" data-pane="root" class:from-saved={fromSaved}>
           <button type="button" class="row" onclick={() => exportNow('csv')} disabled={!current || exporting}>
             <Icon name="file" size={14} />
             <span class="text">
@@ -233,6 +244,11 @@
   .shapes { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--line-soft); }
 
   @keyframes pane-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+  /* Back from the result, the choices unfold down out of its row while the frame grows. */
+  .rows.from-saved { animation-name: unfold; animation-duration: 180ms; }
+  @media (prefers-reduced-motion: reduce) { .rows.from-saved { animation: none; } }
+
+  @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   @keyframes pane-in-back { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 
   .row {

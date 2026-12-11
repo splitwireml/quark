@@ -1360,6 +1360,7 @@
 
   async function openExport(trigger: HTMLButtonElement) {
     if (!currentExportOption) return;
+    if (exportOpen && exportSaved) { showExportChoices(); return; }
     if (exportOpen) { closeExport(); return; }
     versionsOpen = false;
     exportTrigger = trigger;
@@ -1394,6 +1395,17 @@
   }
 
   function closeVersions() { versionsOpen = false; }
+
+  // A trigger click on the saved result turns it back into the format choices in place,
+  // so a repeat export works the same before and after the result's 2.4 s.
+  function showExportChoices() {
+    clearTimeout(exportSavedTimer);
+    exportSaved = '';
+    exportFormat = 'csv';
+    exportJsonLayout = 'rows';
+    exportSelectedKeys = ['current'];
+    exportError = '';
+  }
 
   function closeExport() {
     if (exporting) return;
