@@ -57,3 +57,7 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl23-b2-recheck3 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck3.md | all prior fixed; no new desync; P1-d OLE polyglot; P2-c; verdict fix |
 | spl23-b2-fix5 | SPL-23 b2 | OLE reject + 1536 cases | sonnet-medium | briefs/spl23-b2-fix5.md | done; core 540 |
 | spl23-b2-recheck4 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck4.md | verdict ship; P2-d (422 mapping test) to 2b |
+| spl19-live-fix | SPL-19 live regression | diagnose + fix | opus-high | briefs/spl19-live-fix.md | done; harness out of date; live green |
+| spl19-live-review2 | SPL-19 live fix | review | astra-medium | briefs/spl19-live-review.md | verdict fix: 2 P2 (status race; repeat-export friction) |
+| spl19-live-fix2 | SPL-19 live | fix 2 P2 | opus-high | briefs/spl19-live-fix2.md | done; trigger resets to choices; clock-paused harness |
+| spl19-live-recheck1 | SPL-19 live | recheck | astra-medium | briefs/spl19-live-recheck1.md | verdict ship |
