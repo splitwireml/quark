@@ -108,6 +108,9 @@ await withLive({ name: "orders.csv", csv }, async ({ page, api, project, url }) 
     },
 
     async csv_and_xlsx_download_with_the_first_row() {
+      // Hold the result's 2.4 s timer: the status is read while paused, then the clock moves past it.
+      await page.clock.install();
+      await page.clock.pauseAt(new Date(Date.now() + 1000));
       const open = async () => {
         await page.getByRole("button", { name: "Export data" }).click();
         return page.getByRole("group", { name: "Export" });
@@ -122,6 +125,12 @@ await withLive({ name: "orders.csv", csv }, async ({ page, api, project, url }) 
       assert.deepEqual(header, ["id", "orders.city", "total", "cities.city", "country"], "the CSV starts with the join View's header");
       const expected = ["1,Paris,10,Paris,France", "2,Berlin,20,Berlin,Germany", "3,Lisbon,30,Lisbon,Portugal", "4,Paris,40,Paris,France"];
       assert.deepEqual(text.split("\r\n").slice(1, -1).sort(), expected, "the CSV carries every joined row");
+      // The panel confirms the save in place, then closes itself after 2.4 s (SPL-19).
+      assert.equal((await menu.getByRole("status").innerText()).trim(), `Downloaded ${file.suggestedFilename()}`);
+      await page.clock.runFor(2300);
+      assert.equal(await menu.getByRole("status").count(), 1, "the result is still showing just before 2.4 s");
+      await page.clock.runFor(200);
+      await menu.waitFor({ state: "detached" });
 
       menu = await open();
       await menu.getByRole("button", { name: /^Excel workbook/ }).click();
@@ -131,6 +140,53 @@ await withLive({ name: "orders.csv", csv }, async ({ page, api, project, url }) 
       assert.equal(book.suggestedFilename(), "quark-export.xlsx");
       const files = unzip(Buffer.concat(await Array.fromAsync(await book.createReadStream())));
       assert.deepEqual(firstRow(files, "xl/worksheets/sheet1.xml"), header, "the workbook starts with the same header");
+      assert.equal((await menu.getByRole("status").innerText()).trim(), "Downloaded quark-export.xlsx");
+      await page.clock.runFor(2500);
+      await menu.waitFor({ state: "detached" });
+    },
+
+    async rapid_csv_then_xlsx_turns_the_result_back_into_choices() {
+      // The clock stays paused from the previous step; only runFor moves it.
+      const trigger = page.getByRole("button", { name: "Export data" });
+      const menu = page.getByRole("group", { name: "Export" });
+      const choices = async (when) => {
+        await menu.getByRole("button", { name: /^CSV/ }).waitFor();
+        assert.equal(await menu.getByRole("status").count(), 0, `${when}: the result gave way to the choices`);
+        assert.equal(await menu.getByRole("button", { name: /^Excel workbook/ }).count(), 1, `${when}: the root choices show`);
+      };
+
+      await trigger.click();
+      const csvDownload = page.waitForEvent("download");
+      await menu.getByRole("button", { name: /^CSV/ }).click();
+      assert.match((await csvDownload).suggestedFilename(), /\.csv$/);
+      await menu.getByRole("status").waitFor();
+      await page.clock.runFor(1000);
+
+      // One trigger click on the result shows the choices in place.
+      await trigger.click();
+      await choices("after the CSV");
+      // The CSV result's timer would have fired by now; the reopened choices stay.
+      await page.clock.runFor(2500);
+      await choices("past the CSV timer");
+
+      await menu.getByRole("button", { name: /^Excel workbook/ }).click();
+      const xlsxDownload = page.waitForEvent("download");
+      await menu.getByRole("button", { name: "Export", exact: true }).click();
+      const book = await xlsxDownload;
+      assert.equal(book.suggestedFilename(), "quark-export.xlsx");
+      assert.deepEqual(firstRow(unzip(Buffer.concat(await Array.fromAsync(await book.createReadStream()))), "xl/worksheets/sheet1.xml"), header);
+      assert.equal((await menu.getByRole("status").innerText()).trim(), "Downloaded quark-export.xlsx");
+
+      // From the workbook's result the trigger returns to the root, not the sheets pane.
+      await trigger.click();
+      await choices("after the XLSX");
+      await page.clock.runFor(2500);
+      await choices("past the XLSX timer");
+
+      // With the choices showing, the trigger toggles the panel shut as before.
+      await trigger.click();
+      await menu.waitFor({ state: "detached" });
+      await page.clock.resume();
     },
 
     async workbook_upload_confirms_two_sheets() {
