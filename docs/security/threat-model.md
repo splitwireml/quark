@@ -216,6 +216,8 @@ On DuckDB 1.5.4 after `SET enable_external_access = false`, the statements `SET 
 
 **Test that fails today.** In `http/tests.rs`, capture tracing output with a test writer and make a request that fails with a detail quoting a value. The captured log must not contain that value. Today it does.
 
+**Residual.** Logs still carry home-folder paths in io errors (`runtime/files.rs`, `dirs.rs`, `state.rs`, `src-tauri/src/downloads.rs`) and dataset IDs in the request path, which decode to source file and table names. That is lower sensitivity than cell values; a follow-up issue tracks it (L63).
+
 ### SEC-8: P2. Idle loopback connections from any local process freeze the API
 
 **Where.** `src-tauri/src/lib.rs:72-77` serves with `axum::serve` defaults: no header-read timeout and no connection cap. macOS gives GUI apps a soft limit of 256 file descriptors.

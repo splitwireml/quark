@@ -80,3 +80,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl23-b4-review | SPL-23 b4 | review | opus-high | briefs/spl23-b4-review.md | ship; 3 P2; gate full PASSED |
 | spl23-b4-fix1 | SPL-23 b4 | P2-2 spill Arc, P2-3 cap | sonnet-medium | briefs/spl23-b4-fix1.md | done; gates green |
 | spl23-b4-recheck1 | SPL-23 b4 | recheck | opus-high | briefs/spl23-b4-recheck1.md | ship; N1 test gap accepted (L61) |
+| spl23-b5-tests | SPL-23 b5 logs + dev servers | tests first | sonnet-medium | briefs/spl23-b5-tests.md | done; 4 red + dev_app stub |
+| spl23-b5-code | SPL-23 b5 | code | sonnet-medium | briefs/spl23-b5-code.md | done; 4 green |
+| spl23-b5-review | SPL-23 b5 | review | opus-high | briefs/spl23-b5-review.md | ship; 4 P2; gate full PASSED |
+| spl23-b5-fix1 | SPL-23 b5 | P2-1/2/4 | sonnet-medium | briefs/spl23-b5-fix1.md | done; gates green |
+| spl23-b5-recheck1 | SPL-23 b5 | recheck | opus-high | briefs/spl23-b5-recheck1.md | ship; 2 nits |
