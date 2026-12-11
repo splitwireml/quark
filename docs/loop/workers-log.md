@@ -10,3 +10,4 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl25-locks-review | SPL-25 locks | review | astra-xhigh | briefs/spl25-locks-review.md | verdict fix: R1 P1 (unbounded joins in test helper); prod changes clean |
 | spl25-locks-fix1 | SPL-25 locks | fix R1 | sol-high | briefs/spl25-locks-fix1.md | done; bounded joins; mutations fail in 0.3s; gate pass |
 | spl25-locks-recheck1 | SPL-25 locks | recheck | astra-xhigh | briefs/spl25-locks-recheck1.md | R1 fixed, no new findings, verdict ship |
+| spl25-hardening-tests | SPL-25 hardening | tests first (red evidence) | opus-medium | briefs/spl25-hardening-tests.md | running |
