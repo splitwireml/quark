@@ -105,7 +105,7 @@ pub(super) struct Sources {
     pub(super) state: AppState,
     app: Router,
     pub(super) narrow: Source,
-    wide: Source,
+    pub(super) wide: Source,
 }
 
 /// The 8- and 52-column sources, uploaded once and read from their columnar cache.
@@ -222,7 +222,7 @@ fn timed_dataset_page(source: &Source, body: &Value) -> Duration {
 }
 
 /// The median of `RUNS` timings after one untimed warm-up.
-fn median_of(mut run: impl FnMut() -> Duration) -> Duration {
+pub(super) fn median_of(mut run: impl FnMut() -> Duration) -> Duration {
     run();
     median((0..RUNS).map(|_| run()).collect())
 }
@@ -233,7 +233,12 @@ fn within(narrow: Duration) -> Option<f64> {
 }
 
 /// Adds `step` at each width within `cap`, and the 52-column time within 1.5x of the 8-column one.
-fn add_widths(table: &mut Table, step: &str, (narrow, wide): (Duration, Duration), cap: f64) {
+pub(super) fn add_widths(
+    table: &mut Table,
+    step: &str,
+    (narrow, wide): (Duration, Duration),
+    cap: f64,
+) {
     table.add(&format!("{step}, 8 columns"), narrow, Some(cap));
     table.add(&format!("{step}, 52 columns (30 VARCHAR)"), wide, Some(cap));
     table.add(&format!("{step}, within 1.5x"), wide, within(narrow));
@@ -266,7 +271,7 @@ fn deduped_view_costs_the_same_at_8_and_52_columns() {
 }
 
 /// Times one first page as the UI loads it: `POST /sql` with the View's SQL, read as Arrow.
-fn timed_sql_page(
+pub(super) fn timed_sql_page(
     runtime: &tokio::runtime::Runtime,
     node: &str,
     sql: &str,

@@ -1,7 +1,7 @@
 //! Unit tests for building filtered, sorted relations.
 
 use super::*;
-use crate::relation::request::Sort;
+use crate::relation::request::{Direction, Sort};
 use serde_json::json;
 
 fn columns() -> Vec<ColumnMeta> {

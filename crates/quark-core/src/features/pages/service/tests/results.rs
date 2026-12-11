@@ -30,11 +30,26 @@ fn without_elapsed(body: PageBody) -> Value {
 }
 
 /// The ordered SQL of `sorted_by_id` over `main.<table>`, which keys the result cache.
-fn id_key(table: &str, direction: &str) -> String {
-    stats_key(
-        &format!(r#"SELECT * FROM (SELECT * FROM "main"."{table}") ORDER BY "id" {direction}"#),
-        &[],
-    )
+fn id_key(engine: &Engine, table: &str, direction: &str) -> String {
+    let direction = if direction == "ASC" {
+        Direction::Asc
+    } else {
+        Direction::Desc
+    };
+    engine
+        .read(None, |conn| {
+            let resolved = resolve_query(conn, &dataset(table), false, true).unwrap();
+            let built = build_with_rowid(
+                &resolved.table,
+                &resolved.display_table,
+                &resolved.columns,
+                &sorted_by_id(1, direction),
+                resolved.rowid_table.as_deref(),
+            )
+            .unwrap();
+            stats_key(&built.ordered, &built.params)
+        })
+        .unwrap()
 }
 
 fn wait_until_ready(engine: &Engine, key: &str) {
@@ -81,7 +96,7 @@ fn pages_from_results_equal_direct_pages() {
     let first = sorted_by_id(1, Direction::Asc);
     fetch(&engine, &dataset("t"), &first, Format::Json).unwrap();
     fetch(&engine, &dataset("t"), &first, Format::Json).unwrap();
-    wait_until_ready(&engine, &id_key("t", "ASC"));
+    wait_until_ready(&engine, &id_key(&engine, "t", "ASC"));
     // Direct reads now see different values, so equal pages must come from the result table.
     engine
         .primary()
@@ -103,7 +118,7 @@ fn result_tables_are_not_datasets() {
     let request = sorted_by_id(1, Direction::Asc);
     fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();
     fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();
-    wait_until_ready(&engine, &id_key("t", "ASC"));
+    wait_until_ready(&engine, &id_key(&engine, "t", "ASC"));
     assert_eq!(result_tables(&engine.primary().conn), 1);
 
     let names: Vec<String> = datasets(&engine.primary().conn)
@@ -134,7 +149,7 @@ fn evicted_results_are_dropped() {
     let ascending = sorted_by_id(1, Direction::Asc);
     fetch(&engine, &dataset("t"), &ascending, Format::Json).unwrap();
     fetch(&engine, &dataset("t"), &ascending, Format::Json).unwrap();
-    wait_until_ready(&engine, &id_key("t", "ASC"));
+    wait_until_ready(&engine, &id_key(&engine, "t", "ASC"));
     assert_eq!(result_tables(&engine.primary().conn), 1);
 
     let descending = sorted_by_id(1, Direction::Desc);
@@ -142,7 +157,7 @@ fn evicted_results_are_dropped() {
     assert_eq!(result_tables(&engine.primary().conn), 1);
     fetch(&engine, &dataset("t"), &descending, Format::Json).unwrap();
 
-    let ascending_table = table_name(&id_key("t", "ASC"));
+    let ascending_table = table_name(&id_key(&engine, "t", "ASC"));
     assert_eq!(
         count(
             &engine.primary().conn,
@@ -175,7 +190,7 @@ fn engine_rebuild_drops_results() {
     let first = Engine::open_node(&record, &dirs).unwrap();
     fetch(&first, &dataset("rows"), &request, Format::Json).unwrap();
     fetch(&first, &dataset("rows"), &request, Format::Json).unwrap();
-    wait_until_ready(&first, &id_key("rows", "ASC"));
+    wait_until_ready(&first, &id_key(&first, "rows", "ASC"));
     assert_eq!(result_tables(&first.primary().conn), 1);
 
     drop(first);
@@ -213,7 +228,7 @@ fn database_node_builds_result_cache() {
     let first = fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();
     fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();
 
-    wait_until_ready(&engine, &id_key("t", "ASC"));
+    wait_until_ready(&engine, &id_key(&engine, "t", "ASC"));
 
     assert_eq!(result_tables(&engine.primary().conn), 1);
     let third = fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();

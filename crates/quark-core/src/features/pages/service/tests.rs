@@ -314,7 +314,7 @@ fn sql_target_display_rules() {
     let body = json_body(fetch(&engine, &sql, &sorted, Format::Json).unwrap());
     assert_eq!(
         body["sql"],
-        "SELECT * FROM (SELECT * FROM (select 7 as x)) ORDER BY \"x\" DESC"
+        "SELECT * FROM (SELECT * FROM (select 7 as x)) ORDER BY \"x\" DESC, \"x\" ASC"
     );
 }
 
