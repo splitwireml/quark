@@ -346,6 +346,31 @@ async fn oversized_workbook_upload_is_422_and_leaves_no_node() {
     assert_eq!(uploads(&state), 0);
 }
 
+/// Review P2-d (recheck 4): an OLE file (legacy `.xls`, or encrypted) is a 422 and leaves nothing.
+#[tokio::test]
+async fn ole_workbook_upload_is_422_and_leaves_no_node() {
+    let root = tempfile::tempdir().unwrap();
+    let (app, state) = app(root.path());
+    let mut ole = vec![0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    ole.extend(workbook_bytes(root.path()));
+
+    for uri in ["/api/nodes/upload", "/api/projects/p/sources/upload"] {
+        let (status, body) = upload(&app, uri, &ole).await;
+
+        assert_eq!(
+            (status, body),
+            (
+                422,
+                json!({"detail": "Password-protected or legacy (.xls) workbooks aren't supported"})
+            ),
+            "{uri}"
+        );
+    }
+    assert!(state.catalog().sources.is_empty());
+    assert!(state.catalog().pending_workbooks.is_empty());
+    assert_eq!(uploads(&state), 0);
+}
+
 #[tokio::test]
 async fn importing_a_workbook_never_loads_the_excel_extension() {
     let root = tempfile::tempdir().unwrap();

@@ -10,7 +10,7 @@ use duckdb::Connection;
 
 use super::columnar_files::remove_partial;
 use super::columnar_key::ColumnarKey;
-use super::workbook::{Declared, stage_sheet};
+use super::workbook::{CELL_TEXT, Declared, stage_sheet};
 use crate::runtime::dirs::{Dirs, configure_spill};
 use crate::runtime::mount::engine_version;
 use crate::shared::sql::quote_ident;
@@ -53,7 +53,7 @@ pub fn import_workbook(path: &Path, sheets: &[String], cache_dir: &Path) -> Resu
     let partial = key.partial_path(cache_dir);
     fs::create_dir_all(cache_dir.join("columnar")).context("could not create the cache folder")?;
     remove_partial(&partial);
-    if let Err(error) = build(path, sheets, cache_dir, &partial) {
+    if let Err(error) = build(path, sheets, cache_dir, &partial, CELL_TEXT) {
         remove_partial(&partial);
         return Err(error);
     }
@@ -61,16 +61,31 @@ pub fn import_workbook(path: &Path, sheets: &[String], cache_dir: &Path) -> Resu
     Ok(file)
 }
 
-fn build(path: &Path, sheets: &[String], cache_dir: &Path, partial: &Path) -> Result<()> {
+/// The connection an import writes `partial` through, spilling under `cache_dir`.
+fn import_connection(partial: &Path, cache_dir: &Path) -> Result<Connection> {
     let conn = Connection::open(partial).context("could not create the workbook cache")?;
+    conn.execute_batch("SET memory_limit = '1GiB'")?;
     let dirs = Dirs {
         data: cache_dir.to_owned(),
         cache: cache_dir.to_owned(),
     };
     configure_spill(&conn, &dirs)?;
+    Ok(conn)
+}
+
+/// Stages and types each of `sheets`, all of them together staging at most `cell_text` bytes of
+/// cell text (ledger L55): the heap one sheet leaves dirty is still there for the next.
+fn build(
+    path: &Path,
+    sheets: &[String],
+    cache_dir: &Path,
+    partial: &Path,
+    mut cell_text: u64,
+) -> Result<()> {
+    let conn = import_connection(partial, cache_dir)?;
     let stage = quote_ident(STAGE);
     for sheet in sheets {
-        let columns = stage_sheet(&conn, path, sheet, STAGE)?;
+        let columns = stage_sheet(&conn, path, sheet, STAGE, &mut cell_text)?;
         let ratios = measure(&conn, &columns)?;
         let selects: Vec<_> = columns
             .iter()
@@ -89,8 +104,18 @@ fn build(path: &Path, sheets: &[String], cache_dir: &Path, partial: &Path) -> Re
         .context("could not close the workbook cache")
 }
 
-/// The five measures for every staged column, from one scan of the staging table.
+/// Bounds DuckDB's optimizer state even for an XFD-wide sheet: its expression hashes and
+/// replacements are outside `memory_limit`, so one query for all columns can exhaust the host.
 fn measure(conn: &Connection, columns: &[(String, Declared)]) -> Result<Vec<Ratios>> {
+    let mut ratios = Vec::with_capacity(columns.len());
+    for batch in columns.chunks(64) {
+        ratios.extend(measure_batch(conn, batch)?);
+    }
+    Ok(ratios)
+}
+
+/// The five measures per column, from one scan for a bounded batch.
+fn measure_batch(conn: &Connection, columns: &[(String, Declared)]) -> Result<Vec<Ratios>> {
     let measures: Vec<_> = columns.iter().map(|(name, _)| measure_sql(name)).collect();
     let sql = format!("SELECT {} FROM {}", measures.join(", "), quote_ident(STAGE));
     Ok(conn.query_row(&sql, [], |row| {

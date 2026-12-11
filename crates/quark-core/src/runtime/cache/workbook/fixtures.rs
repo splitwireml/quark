@@ -126,3 +126,8 @@ pub(crate) fn understate_size(bytes: &mut [u8], part: &str, size: u32) {
         "{part} has one local header and one directory entry"
     );
 }
+
+/// A whole import's cell-text budget, for staging one sheet on its own.
+pub(crate) fn whole_budget() -> u64 {
+    super::CELL_TEXT
+}

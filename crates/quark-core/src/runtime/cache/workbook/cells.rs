@@ -1,7 +1,8 @@
 //! Measures each value calamine joins from many events, following its readers step for step.
 
 use anyhow::Result;
-use quick_xml::events::Event;
+use quick_xml::events::attributes::Attribute;
+use quick_xml::events::{BytesStart, Event};
 
 use super::WorkbookTooLarge;
 use super::strings::{Shared, Text};
@@ -102,7 +103,32 @@ impl Sheet {
             (Self::Head, Event::Start(tag)) if tag.local_name().as_ref() == b"sheetData" => {
                 Self::Rows
             }
+            (Self::Head, Event::Start(tag)) if tag.local_name().as_ref() == b"dimension" => {
+                if let Some(reference) = attribute(tag, b"ref")? {
+                    let ends = reference
+                        .value
+                        .split(|byte| *byte == b':')
+                        .map(check_reference)
+                        .collect::<Result<Vec<_>>>()?;
+                    // calamine subtracts the start from the end unchecked.
+                    if let [(start_column, start_row), (end_column, end_row)] = ends[..]
+                        && (end_column < start_column || end_row < start_row)
+                    {
+                        return Err(WorkbookTooLarge.into());
+                    }
+                }
+                Self::Head
+            }
+            (Self::Rows, Event::Start(tag)) if tag.local_name().as_ref() == b"row" => {
+                if let Some(reference) = attribute(tag, b"r")? {
+                    check_reference(&reference.value)?;
+                }
+                Self::Rows
+            }
             (Self::Rows, Event::Start(tag)) if tag.local_name().as_ref() == b"c" => {
+                if let Some(reference) = attribute(tag, b"r")? {
+                    check_reference(&reference.value)?;
+                }
                 Self::Cell(Child::None)
             }
             (Self::Rows, Event::End(tag)) if tag.local_name().as_ref() == b"sheetData" => {
@@ -137,4 +163,54 @@ impl Sheet {
         };
         Ok(())
     }
+}
+
+/// The attribute `name` of `tag`, failing on any duplicated attribute (recheck N2): quick-xml's
+/// lookup stops at the first `r`, while calamine keeps the last, so a second one would go unchecked.
+fn attribute<'a>(tag: &'a BytesStart<'_>, name: &[u8]) -> Result<Option<Attribute<'a>>> {
+    let mut found = None;
+    for attribute in tag.attributes() {
+        let attribute = attribute?;
+        if attribute.key.as_ref() == name {
+            found = Some(attribute);
+        }
+    }
+    Ok(found)
+}
+
+/// Calamine 0.36.1 uses unchecked arithmetic for A1 references (SEC-18): base 26 for the
+/// letters, base 10 for the digits. Check the raw attribute bytes it reads before it can overflow
+/// or allocate a wide sheet, and return the 1-based (column, row), 0 for a part that is missing.
+/// A column past `XFD` and a row of 0 or past 1,048,576 are refused.
+fn check_reference(reference: &[u8]) -> Result<(u32, u32)> {
+    let letters = reference
+        .iter()
+        .take_while(|byte| byte.is_ascii_alphabetic())
+        .count();
+    let (letters, rest) = reference.split_at(letters);
+    let digits = &rest[..rest.iter().take_while(|byte| byte.is_ascii_digit()).count()];
+    let column = number(
+        letters,
+        26,
+        |byte| byte.to_ascii_uppercase() - b'A' + 1,
+        16_384,
+    )?;
+    let row = number(digits, 10, |byte| byte - b'0', 1_048_576)?;
+    if !digits.is_empty() && row == 0 {
+        return Err(WorkbookTooLarge.into());
+    }
+    Ok((column, row))
+}
+
+/// `digits` in `base`, failing past `most`.
+fn number(digits: &[u8], base: u32, digit: impl Fn(u8) -> u8, most: u32) -> Result<u32> {
+    let mut value = 0u32;
+    for byte in digits {
+        value = value
+            .checked_mul(base)
+            .and_then(|value| value.checked_add(u32::from(digit(*byte))))
+            .filter(|value| *value <= most)
+            .ok_or(WorkbookTooLarge)?;
+    }
+    Ok(value)
 }

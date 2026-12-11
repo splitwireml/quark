@@ -12,7 +12,7 @@ use anyhow::Context;
 use crate::error::ApiError;
 use crate::runtime::cache::columnar::ColumnarWorker;
 use crate::runtime::cache::columnar_key::ColumnarKey;
-use crate::runtime::cache::workbook::{WorkbookTooLarge, WorkbookUnsupported};
+use crate::runtime::cache::workbook::{SheetTextTooLarge, WorkbookTooLarge, WorkbookUnsupported};
 use crate::runtime::catalog::Catalog;
 use crate::runtime::dirs::Dirs;
 use crate::runtime::files::{remove_cache_files, remove_orphan_uploads};
@@ -24,10 +24,12 @@ pub(crate) fn cannot_open(error: impl Display) -> ApiError {
     ApiError::bad_request(format!("Could not open source: {error}"))
 }
 
-/// A source that failed to open: a workbook over its inflation budget is a 422 (SEC-3), anything
-/// else a 400.
+/// A source that failed to open: a workbook over its inflation budget is a 422 (SEC-3), and so is
+/// the sheet that takes an import over its cell-text budget, with advice to save it as CSV (L54). Anything else is a 400.
 pub(crate) fn open_failed(error: &anyhow::Error) -> ApiError {
-    if error.is::<WorkbookTooLarge>() {
+    if let Some(too_large) = error.downcast_ref::<SheetTextTooLarge>() {
+        ApiError::unprocessable(too_large.to_string())
+    } else if error.is::<WorkbookTooLarge>() {
         ApiError::unprocessable(WorkbookTooLarge.to_string())
     } else if error.is::<WorkbookUnsupported>() {
         ApiError::unprocessable(WorkbookUnsupported.to_string())

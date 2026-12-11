@@ -104,7 +104,7 @@ fn workbook_check_caps_each_cell_however_it_is_split() {
         check_workbook(&path, SMALL).unwrap_or_else(|error| panic!("{how}: {error:#}"));
         // Each split cell is one value to calamine, so the cap is not stricter than it.
         let conn = Connection::open_in_memory().unwrap();
-        stage_sheet(&conn, &path, "Sheet1", "Sheet1").unwrap();
+        stage_sheet(&conn, &path, "Sheet1", "Sheet1", &mut whole_budget()).unwrap();
         let length: i64 = conn
             .query_row(
                 "SELECT coalesce(max(length(name)), 0) FROM Sheet1",
@@ -142,7 +142,7 @@ fn workbook_check_accepts_a_cell_exactly_at_the_cap() {
     let (_dir, path) = at_cap(0);
     check_workbook(&path, SMALL).unwrap();
     let conn = Connection::open_in_memory().unwrap();
-    stage_sheet(&conn, &path, "Sheet1", "Sheet1").unwrap();
+    stage_sheet(&conn, &path, "Sheet1", "Sheet1", &mut whole_budget()).unwrap();
     let length: i64 = conn
         .query_row("SELECT length(name) FROM Sheet1", [], |row| row.get(0))
         .unwrap();

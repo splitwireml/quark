@@ -132,7 +132,7 @@ fn workbook_check_ignores_worksheets_because_they_stream() {
 
     check_workbook(&path, SMALL).unwrap();
     let conn = Connection::open_in_memory().unwrap();
-    let columns = stage_sheet(&conn, &path, "Sheet1", "Sheet1").unwrap();
+    let columns = stage_sheet(&conn, &path, "Sheet1", "Sheet1", &mut whole_budget()).unwrap();
     assert_eq!(names(&columns), ["name"]);
 }
 
@@ -203,7 +203,9 @@ fn workbook_check_rejects_a_two_mib_data_cell() {
 
         assert_too_large(check_workbook(&path, BUDGET));
         let conn = Connection::open_in_memory().unwrap();
-        assert_too_large(stage_sheet(&conn, &path, "Sheet1", "Sheet1").map(drop));
+        assert_too_large(
+            stage_sheet(&conn, &path, "Sheet1", "Sheet1", &mut whole_budget()).map(drop),
+        );
     }
 }
 
@@ -216,7 +218,7 @@ fn workbook_check_passes_a_cell_under_the_run_cap() {
     check_workbook(&path, SMALL).unwrap();
     let conn = Connection::open_in_memory().unwrap();
     assert_eq!(
-        names(&stage_sheet(&conn, &path, "Sheet1", "Sheet1").unwrap()),
+        names(&stage_sheet(&conn, &path, "Sheet1", "Sheet1", &mut whole_budget()).unwrap()),
         ["name"]
     );
 }
@@ -360,7 +362,7 @@ fn workbook_check_lists_sheets_without_scanning_them() {
 
     assert_eq!(sheet_names(&path).unwrap(), ["Sheet1"]);
     let conn = Connection::open_in_memory().unwrap();
-    assert_too_large(stage_sheet(&conn, &path, "Sheet1", "Sheet1").map(drop));
+    assert_too_large(stage_sheet(&conn, &path, "Sheet1", "Sheet1", &mut whole_budget()).map(drop));
 }
 
 /// Review P1-b (recheck 2): calamine reserves room for `uniqueCount` strings before it reads one,

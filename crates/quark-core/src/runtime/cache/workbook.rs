@@ -6,7 +6,7 @@ use std::io::{BufReader, Seek};
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
-use calamine::{DataRef, Reader, Xlsx, XlsxCellReader};
+use calamine::{DataRef, Reader, Xlsx};
 use duckdb::{Connection, appender_params_from_iter};
 
 use crate::shared::sql::quote_ident;
@@ -14,6 +14,8 @@ use crate::shared::sql::quote_ident;
 use self::check::check;
 pub use self::check::{BUDGET, Budget};
 pub(crate) use self::check::{WorkbookTooLarge, WorkbookUnsupported};
+use self::rows::Rows;
+pub(crate) use self::text::SheetTextTooLarge;
 use self::text::{cell_text, column_letters};
 
 type Book = Xlsx<BufReader<File>>;
@@ -43,51 +45,6 @@ fn declare(cell: &DataRef<'_>) -> Declared {
     }
 }
 
-/// One sheet row: its 0-based index and its non-empty cells as (0-based column, value).
-struct Row<'a> {
-    index: u32,
-    cells: Vec<(u32, DataRef<'a>)>,
-}
-
-/// Groups the streamed cells of a sheet into rows, one row in memory at a time.
-struct Rows<'a> {
-    reader: XlsxCellReader<'a, BufReader<File>>,
-    pending: Option<(u32, u32, DataRef<'a>)>,
-    /// calamine fails when read again after the last cell.
-    is_done: bool,
-}
-
-impl<'a> Rows<'a> {
-    fn next_row(&mut self) -> Result<Option<Row<'a>>> {
-        let mut row: Option<Row<'a>> = None;
-        loop {
-            let next = match self.pending.take() {
-                Some(cell) => Some(cell),
-                None if self.is_done => None,
-                None => self.reader.next_cell()?.map(|cell| {
-                    let (row, column) = cell.get_position();
-                    (row, column, cell.get_value().clone())
-                }),
-            };
-            let Some((index, column, value)) = next else {
-                self.is_done = true;
-                return Ok(row);
-            };
-            if row.as_ref().is_some_and(|current| current.index != index) {
-                self.pending = Some((index, column, value));
-                return Ok(row);
-            }
-            let row = row.get_or_insert_with(|| Row {
-                index,
-                cells: Vec::new(),
-            });
-            if cell_text(&value).is_some() {
-                row.cells.push((column, value));
-            }
-        }
-    }
-}
-
 /// The sheet names of a workbook, in workbook order.
 pub fn sheet_names(path: &Path) -> Result<Vec<String>> {
     let names = open(path, false)?.sheet_names();
@@ -97,22 +54,46 @@ pub fn sheet_names(path: &Path) -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// Streams `sheet` into a new all-`VARCHAR` table `table` and returns each column's name and declared type.
+/// The most cell text, in bytes, one import may stage across all its sheets (ledger L47, L54, L55):
+/// one shared string can be referenced by any number of cells, and each reference is copied after
+/// calamine. At 256 MiB an import peaks at about 1.4 GB footprint; the staged copies sit outside
+/// DuckDB, and the heap they leave stays dirty from one sheet to the next.
+pub(crate) const CELL_TEXT: u64 = 256 << 20;
+
+/// Streams `sheet` into a new all-`VARCHAR` table `table` and returns each column's name and
+/// declared type. The sheet's cell text is taken from `text_left`, the import's remaining budget.
 pub fn stage_sheet(
     conn: &Connection,
     path: &Path,
     sheet: &str,
     table: &str,
+    text_left: &mut u64,
 ) -> Result<Vec<(String, Declared)>> {
+    stage_sheet_within(conn, path, sheet, table, text_left, FLUSH_TEXT).map(|(columns, _)| columns)
+}
+
+/// The most text the appender holds before it is flushed (review P1-1, ledger L53). DuckDB's
+/// appender keeps its rows on its own heap, outside `memory_limit`; a flush moves them into
+/// buffer-managed storage, which the limit covers and which spills to `duckdb-tmp`. It bounds the
+/// appender, not the process: staging still peaks at about four times its text (SEC-18 residual).
+const FLUSH_TEXT: u64 = 64 << 20;
+
+/// [`stage_sheet`], failing with `SheetTextTooLarge` once the staged cell text passes `text_left`
+/// bytes, and flushing the appender each time `flush_text` bytes have been appended since the last
+/// flush. Also returns how many of those flushes it made.
+fn stage_sheet_within(
+    conn: &Connection,
+    path: &Path,
+    sheet: &str,
+    table: &str,
+    text_left: &mut u64,
+    flush_text: u64,
+) -> Result<(Vec<(String, Declared)>, u32)> {
     let mut book = open(path, true)?;
     let reader = book
         .worksheet_cells_reader(sheet)
         .with_context(|| format!("could not read sheet {sheet}"))?;
-    let mut rows = Rows {
-        reader,
-        pending: None,
-        is_done: false,
-    };
+    let mut rows = Rows::new(reader, sheet, *text_left);
     let (first, first_column, last_column) = loop {
         let Some(row) = rows.next_row()? else {
             bail!("Sheet has no cells");
@@ -121,7 +102,7 @@ pub fn stage_sheet(
             break (row, low, high);
         }
     };
-    let width = (last_column - first_column + 1) as usize;
+    let width = sheet_width(first_column, last_column)?;
     let has_header = first.cells.len() == width
         && first
             .cells
@@ -148,6 +129,7 @@ pub fn stage_sheet(
     let mut declared = vec![Declared::Other; width];
     let mut is_first_data_row = true;
     let mut appender = conn.appender(table)?;
+    let (mut unflushed, mut flushes) = (0u64, 0u32);
     let mut append = |cells: &[(u32, DataRef<'_>)]| -> Result<()> {
         let mut values: Vec<Option<String>> = vec![None; width];
         for (column, cell) in cells {
@@ -161,6 +143,15 @@ pub fn stage_sheet(
         }
         is_first_data_row = false;
         appender.append_row(appender_params_from_iter(values.iter()))?;
+        unflushed += values
+            .iter()
+            .flatten()
+            .map(|text| text.len() as u64)
+            .sum::<u64>();
+        if unflushed >= flush_text {
+            appender.flush()?;
+            (unflushed, flushes) = (0, flushes + 1);
+        }
         Ok(())
     };
     let mut expected = first.index + 1;
@@ -179,7 +170,18 @@ pub fn stage_sheet(
         expected += 1;
     }
     appender.flush()?;
-    Ok(names.into_iter().zip(declared).collect())
+    *text_left = rows.remaining_text;
+    Ok((names.into_iter().zip(declared).collect(), flushes))
+}
+
+/// The number of columns from `first` to `last`, 0-based, failing with `WorkbookTooLarge` past
+/// Excel's 16,384 (`XFD`; SEC-18, ledger L47).
+fn sheet_width(first: u32, last: u32) -> Result<usize> {
+    let width = last.checked_sub(first).and_then(|span| span.checked_add(1));
+    match width {
+        Some(width @ 1..=16_384) => Ok(width as usize),
+        _ => Err(WorkbookTooLarge.into()),
+    }
 }
 
 /// Checks the workbook, its sheets too when `with_sheets`, and hands calamine the same open file,
@@ -219,6 +221,7 @@ mod cells;
 mod check;
 #[cfg(test)]
 pub(crate) mod fixtures;
+mod rows;
 mod runs;
 mod strings;
 #[cfg(test)]

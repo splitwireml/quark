@@ -372,6 +372,71 @@ PyPI: `uvx pip-audit -r <(uv export --frozen)` finds certifi 2026.6.17 (PYSEC-20
 
 **Patch.** `tauri-plugin-updater` with signed update manifests. The updater's signing key is a credential, so that part is deferred. Until then, the app can say when a newer version exists.
 
+### SEC-18: P1, partially fixed in batch 2b. Sparse worksheet width and repeated shared strings exhaust import memory
+
+**Where.** `runtime/cache/workbook.rs` derives a staging table's width from the first row's
+column positions. Calamine 0.36.1 parses cell positions with unchecked arithmetic: base 26 for
+columns, base 10 for rows. `cell_text` copies shared strings for every cell reference, after the
+inflation scan.
+
+**Failure scenario.** A tiny worksheet containing `A1` and `ZZZZ1` asks for 475,254 columns,
+allocating column names, SQL and DuckDB buffers. Seven-letter columns, or rows past `u32`, can
+panic in debug (HTTP 500) or wrap in release. Separately, a 2.6 KB workbook references one
+near-1 MiB shared string in 32 columns and two data rows; adding short reference rows grows
+retained text without bound.
+
+**Evidence.** Batch 2 review/recheck probes measured a wide sparse row above 1 GB, `ZZZZ1`
+at 1.97 GB RSS and 17.5 GB footprint without completing, and the two-row shared-string case
+at 529 MB RSS. See `docs/loop/reports/spl23-b2-recheck1.md` (N1),
+`spl23-b2-recheck2.md` (P1-c), `spl23-b2b-review.md` (P1-1, P2-1), `spl23-b2b-fix1.md`,
+`spl23-b2b-recheck1.md` (N1, N2) and `spl23-b2b-fix3.md`.
+
+**Patch (batch 2b; L47, L49, L53–L55).**
+- The XML preflight checks the `r` of every `<c>` and `<row>`, and the `ref` of `dimension`, with
+  checked arithmetic before calamine parses them. It rejects columns past `XFD`, rows of 0 or past
+  1,048,576, and a `dimension` that ends before it starts. It also rejects a duplicated attribute
+  on those three tags: quick-xml's lookup takes the first `r`, while calamine keeps the last.
+- Staging rejects widths above 16,384 before allocating per-column state.
+- As staging reads cells, it charges their rendered text bytes against a 256 MiB budget
+  (`CELL_TEXT`, L54) before cloning strings, including each shared-string reference, headers and
+  lookahead. The budget covers the whole import, carried across its sheets (L55, reversing L48's
+  per-sheet budget). Overflow is a 422 that names the sheet that crossed the budget and tells the
+  user to save it as CSV and import that.
+- The appender is flushed every 64 MiB of text, so DuckDB's own accounting holds little of the
+  staged sheet. The import connection sets DuckDB's `memory_limit` to 1 GiB and spills to
+  `cache/duckdb-tmp`.
+- Type inference measures at most 64 columns per query: DuckDB's optimizer state sits outside
+  its memory limit, and one XFD-wide aggregate query exhausted macOS's memory footprint (L51).
+
+**Residual (open).** Process memory is bounded only through the text budget, not directly.
+Staging peaks at about four times the staged text in process footprint, all outside
+`memory_limit`; neither flushing nor the 1 GiB limit changes that much. The heap one sheet leaves
+dirty stays for the next sheet (L54, L55), which is why the budget spans the whole import. Measured
+on the debug dev server, with a 2.5 GiB footprint watchdog that never fired:
+- one sheet just under the budget (256 MiB − 16 KiB of shared-string text) imports with 200 at
+  1.32 GiB footprint;
+- over-budget single sheets (just over, 1.25 GiB and 2.5 GiB of text, shared or inline) are
+  rejected with 422 at 0.98 GiB footprint (recheck 1);
+- eight such sheets in one workbook, all confirmed, are rejected with 422 at the second sheet, at
+  1.32 GiB footprint. With per-sheet budgets the same file reached 2.88 GiB before the watchdog
+  killed the server.
+
+An import just under the budget leaves about 745 MB of cache on disk, and the budget caps every
+import there, since it caps the text all its sheets stage. A rejected import leaves only its
+upload. Spill to `duckdb-tmp` still has no `max_temp_directory_size`. **Watch item (SPL-24):**
+whether separate imports, one after another, grow the footprint, which would mean real retention.
+
+**Tests.** The workbook memory tests pin the width boundary, column and row overflow in cell
+references, `<row r>` and `dimension`, a reversed `dimension`, the row bounds 0 and 1,048,576,
+a duplicated `r` on a cell, exact-fit text budgets, the 256 MiB budget value, the 422 advice for
+an over-budget sheet, UTF-8 header bytes and the periodic appender flush. An import test checks
+that two sheets, each under the budget alone, are rejected together, with a 422 that names the
+second. Import-connection tests check the memory limit and the spill directory. A cross-batch test preserves column order
+and inferred types across the 64-column measure batches.
+
+The maximum-width residual is accepted (L52): a 16,384-column sheet imports with 200 in 18.6 s
+at 2.55 GiB RSS and 1.92 GiB footprint. Remaining wide-column costs stay with SPL-24.
+
 ## 7. Accepted risks
 
 - The token lives as long as the process and is never rotated. Rotating it would protect nothing: the only holder is the page.

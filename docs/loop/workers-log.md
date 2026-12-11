@@ -61,3 +61,12 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl19-live-review2 | SPL-19 live fix | review | astra-medium | briefs/spl19-live-review.md | verdict fix: 2 P2 (status race; repeat-export friction) |
 | spl19-live-fix2 | SPL-19 live | fix 2 P2 | opus-high | briefs/spl19-live-fix2.md | done; trigger resets to choices; clock-paused harness |
 | spl19-live-recheck1 | SPL-19 live | recheck | astra-medium | briefs/spl19-live-recheck1.md | verdict ship |
+| spl23-b2b-tests | SPL-23 b2b import memory | tests first | opus-high | briefs/spl23-b2b-tests.md | done; 5 red 2 green; seams |
+| spl23-b2b-code | SPL-23 b2b | code | sol-high | briefs/spl23-b2b-code.md | done; 64-col measure batches; core 551; wide 2.08 GiB RSS accepted (L52) |
+| spl23-b2b-review | SPL-23 b2b | review | opus-high | briefs/spl23-b2b-review.md | stopped: diff still changing (L51) |
+| spl23-b2b-review2 | SPL-23 b2b | review | opus-high | briefs/spl23-b2b-review.md | verdict fix: P1 appender holds text (6.7 GiB fp); 3 P2 |
+| spl23-b2b-fix1 | SPL-23 b2b | fix P1-1 P2s | opus-high | briefs/spl23-b2b-fix1.md | P2s fixed; flush + 1 GiB in; target missed (4x Rust-side); core 558 |
+| spl23-b2b-fix2 | SPL-23 b2b | CELL_TEXT 256 MiB | haiku-high | briefs/spl23-b2b-fix2.md | done; CSV hint in 422 |
+| spl23-b2b-recheck1 | SPL-23 b2b | recheck | opus-high | briefs/spl23-b2b-recheck1.md | P1-1 fixed; new N1 multi-sheet 2.88 GiB; N2 dup r; verdict fix |
+| spl23-b2b-fix3 | SPL-23 b2b | per-import budget, dup r | opus-high | briefs/spl23-b2b-fix3.md | done; 8-sheet 422 at 1.32 GiB; core 561 |
+| spl23-b2b-recheck2 | SPL-23 b2b | recheck | opus-high | briefs/spl23-b2b-recheck2.md | verdict ship; N5 (node retention) and N6 (cache left on disk) to SPL-24 |
