@@ -34,3 +34,5 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl19-review | SPL-19 downloads | review | astra-xhigh | briefs/spl19-review.md | verdict fix: R1 P1 cleanup ownership; R2-R4 P2 |
 | spl19-fix1 | SPL-19 downloads | fix R1-R4 | sol-high | briefs/spl19-fix1.md | done; mutation shown; self-test ok |
 | spl19-recheck1 | SPL-19 downloads | recheck | astra-xhigh | briefs/spl19-recheck1.md | R1-R4 fixed; no new; verdict ship |
+| spl23-analysis | SPL-23 security | analysis | opus-max | briefs/spl23-analysis.md | running |
+| gate-spl19 | SPL-19 | full gate, clean worktree @39cff4b | bash | - | PASSED: pytest rust 133/py 149, frontend ok |
