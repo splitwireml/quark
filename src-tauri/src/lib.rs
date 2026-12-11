@@ -5,14 +5,17 @@ use std::path::{Path, PathBuf};
 use quark_core::http::secure::{
     SecurityConfig, desktop_origins, generate_token, is_app_origin, secure,
 };
+use quark_core::http::serve::{HEADER_READ_TIMEOUT, raise_open_file_limit, serve};
 use quark_core::router;
 use quark_core::runtime::AppState;
 use quark_core::runtime::dirs::Dirs;
+use tauri::utils::config::Csp;
 use tauri::webview::PageLoadEvent;
 use tauri::{App, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::{Builder, Rotation};
 
+mod csp;
 mod downloads;
 mod self_test;
 
@@ -26,9 +29,23 @@ type SetupResult<T = ()> = Result<T, Box<dyn Error>>;
     reason = "a failed Tauri startup is unrecoverable"
 )]
 pub fn run() {
+    // Bound first, so the CSP can name the port (SEC-4).
+    let listener = TcpListener::bind("127.0.0.1:0").expect("could not bind the local API port");
+    let port = listener
+        .local_addr()
+        .expect("could not read the local API port")
+        .port();
+    let mut context = tauri::generate_context!();
+    let security = &mut context.config_mut().app.security;
+    let base = security
+        .csp
+        .as_ref()
+        .map(Csp::to_string)
+        .unwrap_or_default();
+    security.csp = Some(Csp::Policy(csp::desktop_csp(&base, port)));
     tauri::Builder::default()
-        .setup(start)
-        .build(tauri::generate_context!())
+        .setup(move |app| start(app, listener))
+        .build(context)
         .expect("error while building the Quark desktop app")
         .run(|handle, event| {
             if let RunEvent::Exit = event
@@ -39,7 +56,7 @@ pub fn run() {
         });
 }
 
-fn start(app: &mut App) -> SetupResult {
+fn start(app: &mut App, listener: TcpListener) -> SetupResult {
     let paths = app.path();
     let data = match std::env::var_os("QUARK_DATA_DIR") {
         Some(folder) => PathBuf::from(folder),
@@ -48,11 +65,11 @@ fn start(app: &mut App) -> SetupResult {
     let cache = paths.app_cache_dir()?;
     let log_guard = init_logging(&paths.app_log_dir()?)?;
     app.manage(log_guard);
+    raise_open_file_limit();
 
     let state = AppState::load(Dirs { data, cache })?;
     app.manage(state.clone());
 
-    let listener = TcpListener::bind("127.0.0.1:0")?;
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
     let token = generate_token()?;
@@ -70,7 +87,10 @@ fn start(app: &mut App) -> SetupResult {
         },
     );
     tauri::async_runtime::spawn(async move {
-        let served = async { axum::serve(tokio::net::TcpListener::from_std(listener)?, api).await };
+        let served = async {
+            let listener = tokio::net::TcpListener::from_std(listener)?;
+            serve(listener, api, HEADER_READ_TIMEOUT, std::future::pending()).await
+        };
         if let Err(error) = served.await {
             tracing::error!(%error, "the local API stopped");
         }

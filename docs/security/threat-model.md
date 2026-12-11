@@ -232,6 +232,12 @@ The server log shows `accept error: Too many open files (os error 24)` once a se
 
 **Test that fails today.** Serve the secured router through the new serve function with a short timeout, connect, and send nothing. Reading must return EOF within the timeout. Today the socket stays open.
 
+**Accepted residuals (L58).**
+- A flood that reopens its sockets every 10 s still holds descriptors: it needs over 10 240 sockets once the raise works, or only 256 if the hard limit is low. There is no per-peer or global connection cap (SPL-24).
+- Idle keep-alive connections close after 10 s, so a request sent just as the server closes one may fail; WebKit retries idempotent requests, a POST could rarely surface a network error.
+- The dev server no longer drains in-flight requests on ctrl-c; it is a dev tool.
+- The macOS raise is capped at a hard-coded 10 240; if `kern.maxfilesperproc` is lower, `setrlimit` fails, a warning is logged and the limit stays.
+
 ### SEC-9: P2. The dev servers expose a tokenless API to the LAN and to DNS rebinding
 
 **Where.**

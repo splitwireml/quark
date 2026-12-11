@@ -70,3 +70,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl23-b2b-recheck1 | SPL-23 b2b | recheck | opus-high | briefs/spl23-b2b-recheck1.md | P1-1 fixed; new N1 multi-sheet 2.88 GiB; N2 dup r; verdict fix |
 | spl23-b2b-fix3 | SPL-23 b2b | per-import budget, dup r | opus-high | briefs/spl23-b2b-fix3.md | done; 8-sheet 422 at 1.32 GiB; core 561 |
 | spl23-b2b-recheck2 | SPL-23 b2b | recheck | opus-high | briefs/spl23-b2b-recheck2.md | verdict ship; N5 (node retention) and N6 (cache left on disk) to SPL-24 |
+| spl23-b3-tests | SPL-23 b3 shell start-up | tests first | opus-high | briefs/spl23-b3-tests.md | done; 5 red + 4 guards |
+| spl23-b3-code | SPL-23 b3 | code | opus-high | briefs/spl23-b3-code.md | done; gates green; debug self-test fails at CSP step |
+| spl23-b3-review | SPL-23 b3 | review | opus-high | briefs/spl23-b3-review.md | verdict fix: P1 debug self-test; P2s |
+| spl23-b3-fix1 | SPL-23 b3 | fix P1 + P2-1 | sonnet-medium | briefs/spl23-b3-fix1.md | done; dev self-test exit 0 |
+| spl23-b3-recheck1 | SPL-23 b3 | recheck | opus-high | briefs/spl23-b3-recheck1.md | verdict ship; dev + bundled-mode self-test exit 0 |

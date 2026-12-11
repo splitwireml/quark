@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Context;
+use quark_core::http::serve::{HEADER_READ_TIMEOUT, raise_open_file_limit, serve};
 use quark_core::router;
 use quark_core::runtime::AppState;
 use quark_core::runtime::dirs::Dirs;
@@ -61,6 +62,7 @@ async fn main() -> anyhow::Result<ExitCode> {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
         .init();
+    raise_open_file_limit();
 
     let port = options.port;
     let state = AppState::load(options.into_dirs()).context("loading app state")?;
@@ -71,12 +73,11 @@ async fn main() -> anyhow::Result<ExitCode> {
     println!("QUARK_LISTENING {address}");
     std::io::stdout().flush().context("flushing stdout")?;
 
-    axum::serve(listener, router(state))
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
-        .await
-        .context("serving")?;
+    serve(listener, router(state), HEADER_READ_TIMEOUT, async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
+    .await
+    .context("serving")?;
     Ok(ExitCode::SUCCESS)
 }
 

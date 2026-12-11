@@ -19,6 +19,7 @@ use crate::runtime::AppState;
 pub(crate) mod deps;
 mod fallback;
 pub mod secure;
+pub mod serve;
 
 #[cfg(test)]
 mod tests;
