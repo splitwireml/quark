@@ -8,11 +8,12 @@ use quark_core::http::secure::{
 use quark_core::router;
 use quark_core::runtime::AppState;
 use quark_core::runtime::dirs::Dirs;
-use tauri::webview::{DownloadEvent, PageLoadEvent};
-use tauri::{App, Manager, RunEvent, Webview, WebviewUrl, WebviewWindowBuilder};
+use tauri::webview::PageLoadEvent;
+use tauri::{App, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_appender::rolling::{Builder, Rotation};
 
+mod downloads;
 mod self_test;
 
 use self_test::SelfTest;
@@ -55,7 +56,7 @@ fn start(app: &mut App) -> SetupResult {
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
     let token = generate_token()?;
-    let self_test = SelfTest::from_env();
+    let self_test = SelfTest::from_env()?;
     let mut api = router(state);
     if let Some(test) = &self_test {
         api = test.mount(api);
@@ -75,7 +76,7 @@ fn start(app: &mut App) -> SetupResult {
         }
     });
 
-    open_window(app, port, &token, self_test.is_some())?;
+    open_window(app, port, &token, self_test.as_ref())?;
     if let Some(test) = self_test {
         test.watch(app.handle().clone());
     }
@@ -103,30 +104,9 @@ fn init_logging(folder: &Path) -> SetupResult<WorkerGuard> {
     Ok(guard)
 }
 
-/// Saves the app's own blob downloads (exports) to the Downloads folder under the offered name.
-/// WebKitGTK writes nothing without a handler; the default destination already avoids overwrites.
-fn on_download(_: Webview, event: DownloadEvent<'_>) -> bool {
-    match event {
-        DownloadEvent::Requested { url, destination } => {
-            let is_blob = url.scheme() == "blob";
-            if is_blob {
-                tracing::info!(destination = %destination.display(), "saving a download");
-            } else {
-                tracing::warn!(%url, "refused a download that is not the app's own");
-            }
-            is_blob
-        }
-        DownloadEvent::Finished { path, success, .. } => {
-            if !success {
-                tracing::error!(?path, "a download failed");
-            }
-            true
-        }
-        _ => true,
-    }
-}
-
-fn open_window(app: &App, port: u16, token: &str, is_self_test: bool) -> SetupResult {
+fn open_window(app: &App, port: u16, token: &str, self_test: Option<&SelfTest>) -> SetupResult {
+    let download_name = self_test.map(|test| test.download_name.clone());
+    let page_download_name = download_name.clone();
     let script = format!(
         "window.__QUARK_API__ = Object.freeze({{ base: {}, token: {} }});",
         serde_json::json!(format!("http://127.0.0.1:{port}")),
@@ -138,12 +118,14 @@ fn open_window(app: &App, port: u16, token: &str, is_self_test: bool) -> SetupRe
         .min_inner_size(1024.0, 680.0)
         .initialization_script(script)
         .on_page_load(move |window, payload| {
-            if is_self_test && payload.event() == PageLoadEvent::Finished {
-                self_test::run_in(&window);
+            if let Some(filename) = &page_download_name
+                && payload.event() == PageLoadEvent::Finished
+            {
+                self_test::run_in(&window, filename);
             }
         })
         .on_navigation(|url| is_app_origin(url.as_str(), cfg!(debug_assertions)))
-        .on_download(on_download)
+        .on_download(downloads::handler(download_name))
         .build()?;
     Ok(())
 }

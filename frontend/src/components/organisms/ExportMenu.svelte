@@ -13,6 +13,8 @@
     loading: boolean;
     exporting: boolean;
     error: string;
+    /** The finished export's message; while set, the panel shows it in place of the formats. */
+    saved: string;
     setFormat: (format: ExportFormat) => void;
     setJsonLayout: (layout: JsonLayout) => void;
     onToggle: (key: string, checked: boolean) => void;
@@ -21,7 +23,7 @@
   };
 
   let {
-    open, current, options, selectedKeys, loading, exporting, error,
+    open, current, options, selectedKeys, loading, exporting, error, saved,
     setFormat, setJsonLayout, onToggle, onExport, onClose
   }: Props = $props();
 
@@ -71,6 +73,7 @@
 
   function onDismiss(reason: 'escape' | 'outside') {
     if (exporting) return;
+    if (saved) { onClose(); return; }
     if (reason === 'escape' && pane !== 'root') { backToRoot(); return; }
     onClose();
   }
@@ -88,7 +91,15 @@
     style:height={paneHeight ? `${paneHeight}px` : undefined}
   >
     <div class="pane" bind:clientHeight={paneHeight}>
-      {#if pane === 'root'}
+      <!-- The clicked format answers in place: the panel morphs down to the result row. -->
+      {#if saved}
+        <div class="rows" data-pane="saved">
+          <p class="row saved" role="status">
+            <Icon name="download" size={14} />
+            <span class="title">{saved}</span>
+          </p>
+        </div>
+      {:else if pane === 'root'}
         <div class="rows" data-pane="root">
           <button type="button" class="row" onclick={() => exportNow('csv')} disabled={!current || exporting}>
             <Icon name="file" size={14} />
@@ -239,6 +250,8 @@
   }
   .row:hover:not(:disabled) { background: var(--surface-hover); color: var(--action); }
   .row:disabled { opacity: 0.5; }
+  .saved { margin: 0; color: var(--action); }
+  .saved .title { overflow-wrap: anywhere; }
   .text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .title { font-size: 12.5px; font-weight: 500; color: var(--ink); }
   .sub { font: 10.5px var(--font-mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

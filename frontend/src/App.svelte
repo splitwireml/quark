@@ -6,6 +6,7 @@
   import { keywordCompletionSource, schemaCompletionSource, sql, StandardSQL, type SQLConfig, type SQLNamespace } from '@codemirror/lang-sql';
   import { keymap } from '@codemirror/view';
   import * as api from './lib/api';
+  import { downloadBlob } from './lib/downloads';
   import { buildAggregateSql } from './lib/aggregate-sql';
   import { buildJoinSql } from './lib/join-sql';
   import { buildCellEditSql, buildColumnReplacementSql, buildMutationSql, hasVolatileRowOrder, nextDuplicateColumnName, quoteIdentifier } from './lib/mutation-sql';
@@ -152,6 +153,7 @@
   const fetchFailures = new Map<number, { at: number; message: string }>();
   let gridLoadError = $state('');
   const FETCH_FAIL_COOLDOWN_MS = 5000;
+  const EXPORT_SAVED_MS = 2400;
 
   function currentQueryKey(): string {
     return JSON.stringify({
@@ -228,6 +230,8 @@
   let exportSelectedKeys = $state<string[]>(['current']);
   let exportLoading = $state(false);
   let exporting = $state(false);
+  let exportSaved = $state('');
+  let exportSavedTimer: ReturnType<typeof setTimeout> | undefined;
   let exportError = $state('');
   let exportTrigger = $state<HTMLButtonElement | null>(null);
   let exportRequestId = 0;
@@ -1393,6 +1397,8 @@
 
   function closeExport() {
     if (exporting) return;
+    clearTimeout(exportSavedTimer);
+    exportSaved = '';
     const trigger = exportTrigger;
     exportRequestId++;
     exportOpen = false;
@@ -1422,16 +1428,9 @@
         filename: exportFormat === 'xlsx' ? 'quark-export' : current.name,
         sheets: selected.map(({ node_id, name, sql }) => ({ node_id, name, sql }))
       });
-      const url = URL.createObjectURL(download.blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = download.filename;
-      document.body.append(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-      exporting = false;
-      closeExport();
+      exportSaved = await downloadBlob(download.blob, download.filename);
+      // The result closes itself after a moment; Escape or a click outside closes it sooner.
+      exportSavedTimer = setTimeout(closeExport, EXPORT_SAVED_MS);
     } catch (reason) { exportError = message(reason); }
     finally { exporting = false; }
   }
@@ -3127,7 +3126,7 @@
             {#snippet exportMenu()}
               <ExportMenu
                 open={exportOpen} current={currentExportOption} options={exportOptions}
-                selectedKeys={exportSelectedKeys} loading={exportLoading} {exporting} error={exportError}
+                selectedKeys={exportSelectedKeys} loading={exportLoading} {exporting} error={exportError} saved={exportSaved}
                 setFormat={setExportFormat} setJsonLayout={(layout) => exportJsonLayout = layout}
                 onToggle={toggleExportOption}
                 onExport={runExport} onClose={closeExport}
