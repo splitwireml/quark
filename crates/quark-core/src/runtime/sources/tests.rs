@@ -88,23 +88,26 @@ fn cache_shared_with_another_source_survives_a_delete() {
     state.shutdown();
 }
 
-/// A project `p` with one CSV source, and a DuckDB file at `root/extra.duckdb` to attach to it.
-fn project_and_database(root: &std::path::Path) -> (crate::runtime::AppState, String) {
+/// A project `p` with one CSV source and another source ready to register.
+fn project_and_source(
+    root: &std::path::Path,
+) -> (
+    crate::runtime::AppState,
+    crate::runtime::registry::SourceRecord,
+) {
     let state = started(root, &[entry(root, "a", Some("p"))], &[project("p")]);
-    let database = root.join("extra.duckdb");
-    duckdb::Connection::open(&database)
-        .unwrap()
-        .execute_batch("CREATE TABLE t AS SELECT 1 AS x")
-        .unwrap();
-    (state, database.to_string_lossy().into_owned())
+    let raw = entry(root, "extra", Some("p"));
+    let source =
+        crate::runtime::registry::SourceRecord::from_raw(raw.as_object().unwrap()).unwrap();
+    (state, source)
 }
 
-fn attach(
+fn register(
     state: &crate::runtime::AppState,
-    path: String,
-) -> crate::error::ApiResult<serde_json::Value> {
-    use crate::features::sources::attach::{AttachRequest, attach_database};
-    attach_database(state, Some("p"), &AttachRequest { path })
+    source: crate::runtime::registry::SourceRecord,
+) -> crate::error::ApiResult<()> {
+    let engine = state.open_node_engine(&source)?;
+    state.register_source(source.clone(), source.to_raw(), engine)
 }
 
 /// #37: registering a source drops the project's old workspace engine, which closes its
@@ -112,13 +115,13 @@ fn attach(
 #[test]
 fn catalog_is_free_while_register_source_drops_the_workspace_engine() {
     let root = tempfile::tempdir().unwrap();
-    let (state, database) = project_and_database(root.path());
+    let (state, source) = project_and_source(root.path());
     drop(state.engine_for_node("project_p").unwrap());
     assert!(state.catalog().engines.contains_key("project_p"));
 
     let attacher = state.clone();
     let (free, attached) = catalog_free_during(&state, "workspace_engine_drop", move || {
-        attach(&attacher, database)
+        register(&attacher, source)
     });
 
     attached.unwrap();
@@ -134,11 +137,11 @@ fn catalog_is_free_while_register_source_drops_the_workspace_engine() {
 #[test]
 fn catalog_is_free_while_register_source_queues_the_import() {
     let root = tempfile::tempdir().unwrap();
-    let (state, database) = project_and_database(root.path());
+    let (state, source) = project_and_source(root.path());
 
     let attacher = state.clone();
     let (free, attached) =
-        catalog_free_during(&state, "queue_import", move || attach(&attacher, database));
+        catalog_free_during(&state, "queue_import", move || register(&attacher, source));
 
     attached.unwrap();
     assert!(

@@ -18,3 +18,5 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl25-lint-code | SPL-25 #52 lint | code | terra-medium | briefs/spl25-lint-code.md | done; core matrix runs workspace all-targets clippy; quick gate pass |
 | spl25-vis-code | SPL-25 #45 visibility | code | terra-medium | briefs/spl25-vis-code.md | done; architecture gate pass |
 | spl25-small-review | SPL-25 #52 #45 | review | sol-high | briefs/spl25-small-review.md | ship, no findings; found architecture test red at HEAD (filter ran 0 tests) |
+| spl25-arch-fix | SPL-25 locks follow-up | code | terra-medium | briefs/spl25-arch-fix.md | done; runtime fixtures; red proof ok |
+| spl25-arch-review | SPL-25 locks follow-up | review | sol-high | briefs/spl25-arch-review.md | ship, no findings |
