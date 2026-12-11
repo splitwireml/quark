@@ -139,6 +139,23 @@ fn thread_finished<T>(handle: &thread::JoinHandle<T>, deadline: Instant) -> bool
     true
 }
 
+/// Bounds the whole action, including runtime teardown and scoped-thread joins.
+pub(crate) fn finishes_within<T: Send + 'static>(
+    limit: Duration,
+    action: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    let deadline = Instant::now() + limit;
+    let handle = thread::spawn(action);
+    // An unfinished handle detaches on panic; joining it would defeat the watchdog.
+    assert!(
+        thread_finished(&handle, deadline),
+        "the test action did not finish within {limit:?}"
+    );
+    handle
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
 /// Runs `action` on its own thread and stalls it at its first pause point named `step`.
 /// Meanwhile another thread locks the catalog: returns whether that took under `LOCK_PROBE`,
 /// with the action's result. Every wait is bounded, so a held lock fails the test instead

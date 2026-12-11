@@ -1,6 +1,7 @@
 //! Tests for the result cache: building, reuse, eviction and rebuilds.
 
 use super::*;
+use crate::runtime::state::fixtures::finishes_within;
 use duckdb::core::{DataChunkHandle, Inserter, LogicalTypeHandle, LogicalTypeId};
 use duckdb::vtab::{BindInfo, InitInfo, TableFunctionInfo, VTab};
 use std::error::Error;
@@ -283,52 +284,54 @@ impl VTab for PausedScan {
 /// the page or any sleep takes.
 #[test]
 fn cache_locks_are_free_while_a_page_runs() {
-    let engine = engine("");
-    let (pauses, paused) = mpsc::channel();
-    *PAUSES.lock().unwrap() = Some(pauses);
-    let target = Target::Sql("SELECT * FROM paused_scan()".to_owned());
-    let request = QueryRequest::default();
+    finishes_within(Duration::from_secs(10), || {
+        let engine = engine("");
+        let (pauses, paused) = mpsc::channel();
+        *PAUSES.lock().unwrap() = Some(pauses);
+        let target = Target::Sql("SELECT * FROM paused_scan()".to_owned());
+        let request = QueryRequest::default();
 
-    let (body, checks) = thread::scope(|scope| {
-        let page = scope.spawn(|| {
-            engine.read(None, |conn| {
-                conn.register_table_function::<PausedScan>("paused_scan")
-                    .unwrap();
-                run_page(&engine, conn, &target, &request, Format::Json)
-            })
-        });
-        let mut checks = Vec::new();
-        loop {
-            // Read before waiting, so no pause sent before the page finished is missed.
-            let finished = page.is_finished();
-            match paused.recv_timeout(Duration::from_millis(10)) {
-                Ok((kind, resume)) => {
-                    let waited = Instant::now();
-                    drop(engine.stats());
-                    drop(engine.results());
-                    drop(engine.primary());
-                    let waited = waited.elapsed();
-                    checks.push((kind, waited, resume.send(()).is_ok()));
+        let (body, checks) = thread::scope(|scope| {
+            let page = scope.spawn(|| {
+                engine.read(None, |conn| {
+                    conn.register_table_function::<PausedScan>("paused_scan")
+                        .unwrap();
+                    run_page(&engine, conn, &target, &request, Format::Json)
+                })
+            });
+            let mut checks = Vec::new();
+            loop {
+                // Read before waiting, so no pause sent before the page finished is missed.
+                let finished = page.is_finished();
+                match paused.recv_timeout(Duration::from_millis(10)) {
+                    Ok((kind, resume)) => {
+                        let waited = Instant::now();
+                        drop(engine.stats());
+                        drop(engine.results());
+                        drop(engine.primary());
+                        let waited = waited.elapsed();
+                        checks.push((kind, waited, resume.send(()).is_ok()));
+                    }
+                    Err(_) if finished => break,
+                    Err(_) => {}
                 }
-                Err(_) if finished => break,
-                Err(_) => {}
             }
-        }
-        (page.join().unwrap(), checks)
-    });
-    *PAUSES.lock().unwrap() = None;
+            (page.join().unwrap(), checks)
+        });
+        *PAUSES.lock().unwrap() = None;
 
-    assert_eq!(json_body(body.unwrap().unwrap())["total_rows"], 1);
-    let scans = checks.iter().filter(|(kind, ..)| *kind == "scan").count();
-    assert!(
-        scans >= 2,
-        "the stats and row queries should both pause: {checks:?}"
-    );
-    for (kind, waited, resumed) in &checks {
+        assert_eq!(json_body(body.unwrap().unwrap())["total_rows"], 1);
+        let scans = checks.iter().filter(|(kind, ..)| *kind == "scan").count();
         assert!(
-            resumed,
-            "a cache lock was held through a page query's {kind}: it took {waited:?} to lock, \
-             and the query gave up waiting first; all pauses: {checks:?}"
+            scans >= 2,
+            "the stats and row queries should both pause: {checks:?}"
         );
-    }
+        for (kind, waited, resumed) in &checks {
+            assert!(
+                resumed,
+                "a cache lock was held through a page query's {kind}: it took {waited:?} to lock, \
+                 and the query gave up waiting first; all pauses: {checks:?}"
+            );
+        }
+    });
 }
