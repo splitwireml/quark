@@ -159,5 +159,15 @@ impl Engine {
     }
 }
 
+/// Test seam: dropping a workspace engine closes its connections, a slow step.
+#[cfg(test)]
+impl Drop for Engine {
+    fn drop(&mut self) {
+        if matches!(self.kind, EngineKind::Workspace { .. }) {
+            super::state::pause_point("workspace_engine_drop");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

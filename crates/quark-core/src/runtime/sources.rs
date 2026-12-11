@@ -32,17 +32,37 @@ impl AppState {
     ) -> ApiResult<()> {
         let mut catalog = self.catalog();
         let workspace_id = catalog.project(source.project())?.node_id.clone();
+        // As with concurrent engine opens, the registration already published wins.
+        if catalog
+            .sources
+            .iter()
+            .any(|current| current.id == source.id)
+        {
+            return Ok(());
+        }
         catalog.registry.push(record);
         if let Err(error) = save_registry(&self.0.dirs.registry_file(), &catalog.registry) {
             catalog.registry.pop();
             return Err(registry_not_saved(error));
         }
-        catalog.engines.remove(&workspace_id);
-        if source.project() == DEFAULT_PROJECT_ID {
-            catalog.engines.insert(source.id.clone(), Arc::new(engine));
+        let workspace = catalog.engines.remove(&workspace_id);
+        let previous = if source.project() == DEFAULT_PROJECT_ID {
+            catalog.engines.insert(source.id.clone(), Arc::new(engine))
+        } else {
+            None
+        };
+        catalog.sources.push(source.clone());
+        drop(catalog);
+        drop((workspace, previous));
+        // Closing the old workspace may have let a delete or replacement finish.
+        let is_current = self
+            .catalog()
+            .sources
+            .iter()
+            .any(|current| current == &source);
+        if is_current {
+            self.queue_import(&source);
         }
-        self.queue_import(&source);
-        catalog.sources.push(source);
         Ok(())
     }
 

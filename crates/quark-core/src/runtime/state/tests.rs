@@ -130,6 +130,33 @@ fn ready_cache_for_deleted_source_stays_while_another_source_uses_it() {
 }
 
 #[test]
+fn register_source_replacement_ignores_the_old_import_completion() {
+    let root = tempfile::tempdir().unwrap();
+    let first = entry(root.path(), "s", Some("p"));
+    let state = started(root.path(), &[first], &[project("p")]);
+    let key = publish_cache_after_delete(&state);
+    let mut raw = entry(root.path(), "new", Some("p"));
+    raw["id"] = json!("s");
+    let source = SourceRecord::from_raw(raw.as_object().unwrap()).unwrap();
+    let engine = state.open_node_engine(&source).unwrap();
+    state
+        .register_source(source.clone(), source.to_raw(), engine)
+        .unwrap();
+    let replacement = state.engine_for_node("project_p").unwrap();
+    // The obsolete import can finish after a delete and a new registration of the id.
+    write(&key.final_path(&state.0.dirs.cache), "");
+
+    state.cache_ready("s", &key);
+
+    assert!(Arc::ptr_eq(
+        &state.catalog().engines["project_p"],
+        &replacement
+    ));
+    assert!(!state.catalog().remount.contains("project_p"));
+    assert!(!key.is_ready(&state.0.dirs.cache));
+}
+
+#[test]
 fn scratch_folders_are_emptied_at_startup() {
     let root = tempfile::tempdir().unwrap();
     let dirs = dirs(root.path());

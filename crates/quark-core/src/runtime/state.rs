@@ -105,6 +105,7 @@ impl AppState {
     /// Queues the source's columnar import unless its cache is already there.
     /// Repeats are cheap: the worker skips finished and failed imports.
     pub(crate) fn queue_import(&self, source: &SourceRecord) {
+        pause_point("queue_import");
         let Some(job) = import_job(source) else {
             return;
         };
@@ -126,9 +127,24 @@ impl AppState {
     /// Work already running finishes on the old engine. A source deleted during its import
     /// left a cache nobody needs: it goes, unless another source reads the same file.
     fn cache_ready(&self, source_id: &str, key: &ColumnarKey) {
+        let source = self
+            .catalog()
+            .sources
+            .iter()
+            .find(|source| source.id == source_id)
+            .cloned();
+        // Keying touches the filesystem: validate the snapshot again under the lock.
+        let matches = source
+            .as_ref()
+            .and_then(import_job)
+            .is_some_and(|job| job.key == *key);
         let engines = {
             let mut catalog = self.catalog();
-            let Some(source) = catalog.sources.iter().find(|source| source.id == source_id) else {
+            let Some(source) = catalog
+                .sources
+                .iter()
+                .find(|current| matches && Some(*current) == source.as_ref())
+            else {
                 let is_orphan = !catalog.uses_cache(key);
                 drop(catalog);
                 if is_orphan {
@@ -178,6 +194,37 @@ impl AppState {
         };
         drop((engines, joins));
     }
+}
+
+#[cfg(test)]
+type PauseHook = std::rc::Rc<dyn Fn(&'static str)>;
+
+#[cfg(test)]
+thread_local! {
+    static PAUSE_HOOK: std::cell::RefCell<Option<PauseHook>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Marks a slow step (an engine dropped, an import queued, a path resolved) where this
+/// thread's test hook can stall, so a test can check which locks are free during it.
+#[cfg(test)]
+pub(crate) fn pause_point(step: &'static str) {
+    // `try_with`: engines also drop while the thread's locals are torn down.
+    let hook = PAUSE_HOOK
+        .try_with(|slot| slot.borrow().clone())
+        .ok()
+        .flatten();
+    if let Some(hook) = hook {
+        hook(step);
+    }
+}
+
+#[cfg(not(test))]
+pub(crate) fn pause_point(_step: &'static str) {}
+
+/// Makes this thread's pause points call `hook` with their step.
+#[cfg(test)]
+pub(crate) fn set_pause_hook(hook: impl Fn(&'static str) + 'static) {
+    PAUSE_HOOK.with(|slot| *slot.borrow_mut() = Some(std::rc::Rc::new(hook)));
 }
 
 #[cfg(test)]

@@ -87,3 +87,184 @@ fn cache_shared_with_another_source_survives_a_delete() {
     assert!(cache_files(&state.0.dirs).is_empty());
     state.shutdown();
 }
+
+/// A project `p` with one CSV source, and a DuckDB file at `root/extra.duckdb` to attach to it.
+fn project_and_database(root: &std::path::Path) -> (crate::runtime::AppState, String) {
+    let state = started(root, &[entry(root, "a", Some("p"))], &[project("p")]);
+    let database = root.join("extra.duckdb");
+    duckdb::Connection::open(&database)
+        .unwrap()
+        .execute_batch("CREATE TABLE t AS SELECT 1 AS x")
+        .unwrap();
+    (state, database.to_string_lossy().into_owned())
+}
+
+fn attach(
+    state: &crate::runtime::AppState,
+    path: String,
+) -> crate::error::ApiResult<serde_json::Value> {
+    use crate::features::sources::attach::{AttachRequest, attach_database};
+    attach_database(state, Some("p"), &AttachRequest { path })
+}
+
+/// #37: registering a source drops the project's old workspace engine, which closes its
+/// connections. That drop must run after the catalog lock is released.
+#[test]
+fn catalog_is_free_while_register_source_drops_the_workspace_engine() {
+    let root = tempfile::tempdir().unwrap();
+    let (state, database) = project_and_database(root.path());
+    drop(state.engine_for_node("project_p").unwrap());
+    assert!(state.catalog().engines.contains_key("project_p"));
+
+    let attacher = state.clone();
+    let (free, attached) = catalog_free_during(&state, "workspace_engine_drop", move || {
+        attach(&attacher, database)
+    });
+
+    attached.unwrap();
+    assert!(
+        free,
+        "the catalog stayed locked while register_source dropped the old workspace engine"
+    );
+    assert!(!state.catalog().engines.contains_key("project_p"));
+}
+
+/// #37: registering a source queues its import, which touches the cache folder and the
+/// columnar worker's lock. That must run after the catalog lock is released.
+#[test]
+fn catalog_is_free_while_register_source_queues_the_import() {
+    let root = tempfile::tempdir().unwrap();
+    let (state, database) = project_and_database(root.path());
+
+    let attacher = state.clone();
+    let (free, attached) =
+        catalog_free_during(&state, "queue_import", move || attach(&attacher, database));
+
+    attached.unwrap();
+    assert!(
+        free,
+        "the catalog stayed locked while register_source queued the import"
+    );
+    assert_eq!(state.catalog().sources_of("p").count(), 2);
+}
+
+/// Pauses a registration in its slow step, recording whether it queues an import.
+fn paused_registration(
+    state: &crate::runtime::AppState,
+    source: crate::runtime::registry::SourceRecord,
+    step: &'static str,
+) -> (
+    std::sync::mpsc::Receiver<()>,
+    std::sync::mpsc::Sender<()>,
+    std::thread::JoinHandle<bool>,
+) {
+    use crate::runtime::state::set_pause_hook;
+    use std::cell::Cell;
+    use std::rc::Rc;
+    use std::sync::mpsc;
+
+    let engine = state.open_node_engine(&source).unwrap();
+    let state = state.clone();
+    let (paused_tx, paused) = mpsc::channel();
+    let (release, release_rx) = mpsc::channel();
+    let handle = std::thread::spawn(move || {
+        let queued = Rc::new(Cell::new(false));
+        let seen = Rc::clone(&queued);
+        let first = Cell::new(true);
+        set_pause_hook(move |at| {
+            if at == "queue_import" {
+                seen.set(true);
+            }
+            if at == step && first.replace(false) {
+                paused_tx.send(()).unwrap();
+                release_rx.recv_timeout(WAIT).unwrap();
+            }
+        });
+        let record = source.to_raw();
+        state.register_source(source, record, engine).unwrap();
+        queued.get()
+    });
+    (paused, release, handle)
+}
+
+#[test]
+fn register_source_skips_import_if_deleted_while_workspace_drops() {
+    use crate::runtime::registry::SourceRecord;
+
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[project("p")]);
+    drop(state.engine_for_node("project_p").unwrap());
+    let raw = entry(root.path(), "s", Some("p"));
+    let source = SourceRecord::from_raw(raw.as_object().unwrap()).unwrap();
+    let (paused, release, handle) = paused_registration(&state, source, "workspace_engine_drop");
+    paused.recv_timeout(WAIT).unwrap();
+
+    state.delete_source("p", "s").unwrap();
+    release.send(()).unwrap();
+
+    assert!(!handle.join().unwrap(), "a deleted source was imported");
+    assert!(state.catalog().sources.is_empty());
+    assert!(load_registry(&state.0.dirs.registry_file()).is_empty());
+}
+
+#[test]
+fn register_source_skips_import_if_replaced_while_workspace_drops() {
+    use crate::runtime::registry::SourceRecord;
+
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[project("p")]);
+    drop(state.engine_for_node("project_p").unwrap());
+    let raw = entry(root.path(), "s", Some("p"));
+    let source = SourceRecord::from_raw(raw.as_object().unwrap()).unwrap();
+    let (paused, release, handle) = paused_registration(&state, source, "workspace_engine_drop");
+    paused.recv_timeout(WAIT).unwrap();
+
+    state.delete_source("p", "s").unwrap();
+    let mut replacement = entry(root.path(), "new", Some("p"));
+    replacement["id"] = json!("s");
+    let source = SourceRecord::from_raw(replacement.as_object().unwrap()).unwrap();
+    let engine = state.open_node_engine(&source).unwrap();
+    state
+        .register_source(source.clone(), source.to_raw(), engine)
+        .unwrap();
+    release.send(()).unwrap();
+
+    assert!(
+        !handle.join().unwrap(),
+        "the superseded source was imported"
+    );
+    assert_eq!(state.catalog().sources, [source]);
+}
+
+#[test]
+fn register_source_with_same_id_keeps_the_first_publication() {
+    use crate::runtime::registry::SourceRecord;
+    use std::sync::Arc;
+
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[]);
+    let raw = entry(root.path(), "s", None);
+    let source = SourceRecord::from_raw(raw.as_object().unwrap()).unwrap();
+    let (paused, release, handle) = paused_registration(&state, source.clone(), "queue_import");
+    paused.recv_timeout(WAIT).unwrap();
+    let published = Arc::clone(&state.catalog().engines["s"]);
+
+    let mut replacement = entry(root.path(), "new", None);
+    replacement["id"] = json!("s");
+    let other = SourceRecord::from_raw(replacement.as_object().unwrap()).unwrap();
+    let engine = state.open_node_engine(&other).unwrap();
+    state
+        .register_source(other.clone(), other.to_raw(), engine)
+        .unwrap();
+    release.send(()).unwrap();
+    assert!(handle.join().unwrap());
+
+    let catalog = state.catalog();
+    assert_eq!(catalog.sources.as_slice(), std::slice::from_ref(&source));
+    assert_eq!(catalog.registry, [source.to_raw()]);
+    assert!(Arc::ptr_eq(&catalog.engines["s"], &published));
+    assert_eq!(
+        load_registry(&state.0.dirs.registry_file()),
+        catalog.registry
+    );
+}
