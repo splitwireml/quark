@@ -17,7 +17,7 @@ use crate::runtime::registry::ProjectRecord;
 use crate::shared::encode::arrow::ARROW_MEDIA_TYPE;
 
 /// Runs `work` off the async runtime; a task that panics or is cancelled becomes a 500.
-pub async fn blocking<T, F>(work: F) -> ApiResult<T>
+pub(crate) async fn blocking<T, F>(work: F) -> ApiResult<T>
 where
     T: Send + 'static,
     F: FnOnce() -> ApiResult<T> + Send + 'static,
@@ -29,7 +29,7 @@ where
 }
 
 /// A JSON body whose rejections (syntax, content type, schema) are 422s; an over-limit body stays a 413.
-pub struct ApiJson<T>(pub T);
+pub(crate) struct ApiJson<T>(pub(crate) T);
 
 impl<S, T> FromRequest<S> for ApiJson<T>
 where
@@ -66,7 +66,11 @@ impl<S: Send + Sync> FromRequestParts<S> for Format {
 }
 
 /// The project named by the route's `{project_id}`, or 404 `Project not found`.
-pub struct Project(pub ProjectRecord);
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "extractor is currently used only in tests")
+)]
+pub(crate) struct Project(pub(crate) ProjectRecord);
 
 impl FromRequestParts<AppState> for Project {
     type Rejection = ApiError;
@@ -81,7 +85,7 @@ impl FromRequestParts<AppState> for Project {
 }
 
 /// The engine behind the route's `{node_id}`, opened on first use.
-pub struct EngineFor(pub Arc<Engine>);
+pub(crate) struct EngineFor(pub(crate) Arc<Engine>);
 
 impl FromRequestParts<AppState> for EngineFor {
     type Rejection = ApiError;
@@ -97,7 +101,7 @@ impl FromRequestParts<AppState> for EngineFor {
 
 /// The engine behind the route's `{node_id}` plus a guard that interrupts the request's own reader
 /// if the client goes away. The guard exists before any blocking work is queued.
-pub struct Reader {
+pub(crate) struct Reader {
     engine: Arc<Engine>,
     guard: CancelGuard,
 }
@@ -113,14 +117,14 @@ impl FromRequestParts<AppState> for Reader {
 
 impl Reader {
     /// A reader for an engine the route found itself, as an export does from its sheets.
-    pub fn new(engine: Arc<Engine>) -> Self {
+    pub(crate) fn new(engine: Arc<Engine>) -> Self {
         let guard = engine.guard();
         Self { engine, guard }
     }
 
     /// Runs `work` on a pooled reader off the async runtime. Dropping the returned future (the
     /// client left) interrupts only this request's query.
-    pub async fn run<T, F>(mut self, work: F) -> ApiResult<T>
+    pub(crate) async fn run<T, F>(mut self, work: F) -> ApiResult<T>
     where
         T: Send + 'static,
         F: FnOnce(&Engine, &Connection) -> ApiResult<T> + Send + 'static,
@@ -141,7 +145,7 @@ impl Reader {
     }
 
     /// Like [`Reader::run`] without a ticket: the work always finishes, as exports and join previews must.
-    pub async fn run_to_end<T, F>(mut self, work: F) -> ApiResult<T>
+    pub(crate) async fn run_to_end<T, F>(mut self, work: F) -> ApiResult<T>
     where
         T: Send + 'static,
         F: FnOnce(&Engine, &Connection) -> ApiResult<T> + Send + 'static,

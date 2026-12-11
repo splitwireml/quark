@@ -15,3 +15,6 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl25-hardening-review | SPL-25 hardening | review | astra-xhigh | briefs/spl25-hardening-review.md | verdict fix: R1 P2 engine eviction, R2 P2 saturation unproven |
 | spl25-hardening-fix1 | SPL-25 hardening | fix R1 R2 | sol-high | briefs/spl25-hardening-fix1.md | done; both fixed test-only; mutations fail bounded |
 | spl25-hardening-recheck1 | SPL-25 hardening | recheck | astra-xhigh | briefs/spl25-hardening-recheck1.md | R1 R2 fixed, no new findings, verdict ship |
+| spl25-lint-code | SPL-25 #52 lint | code | terra-medium | briefs/spl25-lint-code.md | done; core matrix runs workspace all-targets clippy; quick gate pass |
+| spl25-vis-code | SPL-25 #45 visibility | code | terra-medium | briefs/spl25-vis-code.md | done; architecture gate pass |
+| spl25-small-review | SPL-25 #52 #45 | review | sol-high | briefs/spl25-small-review.md | ship, no findings; found architecture test red at HEAD (filter ran 0 tests) |
