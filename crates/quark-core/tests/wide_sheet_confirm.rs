@@ -81,10 +81,15 @@ async fn sparse_sheet_of_4096_columns_confirms() {
     assert_eq!(status, 200, "{body}");
 }
 
-/// SPL-24 T8: one column past the limit is a 422 that names it, refused before staging: fast,
-/// and with no workbook cache written.
+/// SPL-24 T8: one column past the limit is a 422 that names it, refused before staging: in under
+/// half the time a 4,096-column confirm takes on the same machine (a refusal that staged first
+/// would take about as long), and with no workbook cache written.
 #[tokio::test(flavor = "multi_thread")]
 async fn sparse_sheet_of_4097_columns_is_refused_before_staging() {
+    let baseline_root = tempfile::tempdir().unwrap();
+    let (baseline_status, baseline_body, staged) =
+        confirm_sheet_of(baseline_root.path(), 4_096).await;
+    assert_eq!(baseline_status, 200, "{baseline_body}");
     let root = tempfile::tempdir().unwrap();
 
     let (status, body, elapsed) = confirm_sheet_of(root.path(), 4_097).await;
@@ -97,8 +102,8 @@ async fn sparse_sheet_of_4097_columns_is_refused_before_staging() {
     assert!(detail.contains("4,096"), "{detail}");
     assert!(detail.contains("column"), "{detail}");
     assert!(
-        elapsed < Duration::from_secs(3),
-        "refused after {elapsed:?}, so the sheet was staged first"
+        elapsed < staged / 2,
+        "refused after {elapsed:?} against a {staged:?} confirm, so the sheet was staged first"
     );
     let cache = files_under(&root.path().join("cache").join("columnar"));
     assert!(cache.is_empty(), "a workbook cache was left: {cache:?}");
