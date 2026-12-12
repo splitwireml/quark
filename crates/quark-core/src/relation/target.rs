@@ -3,7 +3,7 @@
 use duckdb::Connection;
 use serde_json::Value;
 
-use super::describe::{datasets, describe};
+use super::describe::{SHEET_VIEW, datasets, describe};
 use super::guard::parse_select;
 use crate::error::{ApiError, ApiResult};
 use crate::shared::columns::ColumnMeta;
@@ -73,7 +73,9 @@ pub(crate) fn resolve_query(
             {
                 match item.kind.as_str() {
                     "VIEW" => cache_table(conn, &item.schema, &item.name)?,
-                    "TABLE" if !dedupe && sorted => Some(table.clone()),
+                    "TABLE" if !dedupe && sorted => {
+                        Some(sheet_table(conn, &item.schema, &item.name)?.unwrap_or(table.clone()))
+                    }
                     _ => None,
                 }
             } else {
@@ -116,21 +118,44 @@ pub(crate) fn resolve_query(
 }
 
 fn cache_table(conn: &Connection, schema: &str, name: &str) -> ApiResult<Option<String>> {
+    Ok(
+        cache_hash(conn, schema, name, "quark:columnar:", ".main.data")?
+            .map(|hash| format!("\"cache_{hash}\".main.data")),
+    )
+}
+
+/// The cache table behind a workbook node's sheet view, whose rowids are the sheet's positions.
+fn sheet_table(conn: &Connection, schema: &str, name: &str) -> ApiResult<Option<String>> {
+    Ok(cache_hash(conn, schema, name, SHEET_VIEW, "")?
+        .map(|hash| format!("\"cache_{hash}\".main.{}", quote_ident(name))))
+}
+
+/// The hash of the attached cache a view of the engine's own database reads, from the comment
+/// Quark gave it: `<prefix>"cache_<hash>"<suffix>`.
+fn cache_hash(
+    conn: &Connection,
+    schema: &str,
+    name: &str,
+    prefix: &str,
+    suffix: &str,
+) -> ApiResult<Option<String>> {
     let comment: Option<String> = conn
         .query_row(
             "SELECT max(v.comment) FROM duckdb_views() v JOIN duckdb_databases() d \
-             ON v.comment = 'quark:columnar:\"' || d.database_name || '\".main.data' \
+             ON v.comment = ? || '\"' || d.database_name || '\"' || ? \
              WHERE v.database_name = current_database() AND v.schema_name = ? AND v.view_name = ?",
-            [schema, name],
+            [prefix, suffix, schema, name],
             |row| row.get(0),
         )
         .map_err(internal)?;
     Ok(comment.and_then(|comment| {
         let hash = comment
-            .strip_prefix("quark:columnar:\"cache_")?
-            .strip_suffix("\".main.data")?;
+            .strip_prefix(prefix)?
+            .strip_prefix("\"cache_")?
+            .strip_suffix(suffix)?
+            .strip_suffix('"')?;
         (hash.len() == 16 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
-            .then(|| format!("\"cache_{hash}\".main.data"))
+            .then(|| hash.to_owned())
     }))
 }
 

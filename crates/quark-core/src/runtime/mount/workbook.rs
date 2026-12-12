@@ -6,6 +6,7 @@ use duckdb::Connection;
 
 use super::datasets::sheet_datasets;
 use super::{ViewInfo, attach_alias, mount_dataset};
+use crate::relation::describe::SHEET_VIEW;
 use crate::runtime::cache::columnar_key::ColumnarKey;
 use crate::runtime::cache::workbook::sheet_names;
 use crate::runtime::cache::workbook_import::{import_workbook, workbook_key};
@@ -13,7 +14,7 @@ use crate::runtime::dirs::{
     Dirs, EngineSpill, configure_engine_spill, duckdb_config, lock_down_dirs,
 };
 use crate::runtime::registry::{ProjectRecord, SourceRecord};
-use crate::shared::sql::quote_ident;
+use crate::shared::sql::{quote_ident, sql_string};
 
 pub(crate) fn is_workbook(path: &Path) -> bool {
     path.extension()
@@ -50,8 +51,8 @@ pub(crate) fn cache_key(source: &SourceRecord) -> Option<ColumnarKey> {
         .and_then(|sheets| workbook_key(&source.source, &sheets).ok())
 }
 
-/// Opens a workbook node: every sheet copied from the cache into a table of its own, with the
-/// engine's own spill folder.
+/// Opens a workbook node: each sheet a view in `main` over the cache, attached read-only through
+/// a link in the engine's own spill folder (SPL-24 T10), so no sheet is copied into memory.
 pub(crate) fn open_node(
     source: &SourceRecord,
     dirs: &Dirs,
@@ -63,11 +64,13 @@ pub(crate) fn open_node(
     for sheet in &sheets {
         let table = quote_ident(sheet);
         conn.execute_batch(&format!(
-            "CREATE TABLE main.{table} AS SELECT * FROM {alias}.main.{table}"
+            "CREATE VIEW main.{table} AS SELECT * FROM {alias}.main.{table}; \
+             COMMENT ON VIEW main.{table} IS {}",
+            sql_string(&format!("{SHEET_VIEW}{alias}"))
         ))?;
     }
-    conn.execute_batch(&format!("DETACH {alias}"))?;
-    // SEC-5: the sheets are in memory now, so the node needs no file at all.
+    // SEC-5: the node reads only the cache it attached above, through its private link. The
+    // link is sealed like the cache (ledger L122), so the list stays empty.
     lock_down_dirs(&conn, &[])?;
     Ok((conn, spill))
 }

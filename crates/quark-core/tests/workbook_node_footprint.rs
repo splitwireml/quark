@@ -94,7 +94,6 @@ const ROWS_CI: u32 = 20_000;
 const TODAY_BYTES: i64 = 6_819_840;
 
 #[tokio::test(flavor = "multi_thread")]
-#[ignore = "SPL-24 T10: red until workbook nodes attach their cache"]
 async fn workbook_nodes_keep_no_copy_of_their_sheets_in_duckdb() {
     let root = tempfile::tempdir().unwrap();
     let workbook = root.path().join("orders.xlsx");

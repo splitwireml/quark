@@ -1,11 +1,11 @@
 //! SPL-24 T10 (plan R8, N5, ledger L105 Q3): a workbook node reads its sheets from its typed
-//! cache, attached READ_ONLY, instead of copying every sheet into memory. The cache file joins
-//! the node's SEC-5 allowlist, so these tests pin what that one allowed file must not open up,
-//! with `cache_seal`'s attack list. A workspace already attaches the same cache under the same
-//! allowlist, so the workspace runs the same checks today.
+//! cache, attached READ_ONLY through a link in the node's own spill folder, instead of copying
+//! every sheet into memory. The cache path joins no allowlist; DuckDB itself lists the link and its
+//! `.wal` names, all in that folder. These tests pin what the attached cache must not open up,
+//! with `cache_seal`'s attack list, on a node and on a workspace attaching the same cache.
 
 use super::cache_seal::{assert_cache_untouched, attached, cache_alias, cache_breaches, rows_of};
-use super::lockdown::{node_record, two_uploads, workbook_upload};
+use super::lockdown::{node_record, setting, two_uploads, workbook_upload};
 use super::*;
 use crate::runtime::cache::workbook_import::workbook_key;
 use crate::runtime::registry::ProjectRecord;
@@ -31,9 +31,8 @@ fn sheet_rows(conn: &Connection, sheet: &str) -> i64 {
     .unwrap()
 }
 
-/// Red until T10: the node holds no sheet tables in memory; it reads the attached cache.
+/// The node holds no sheet tables in memory; it reads the attached cache.
 #[test]
-#[ignore = "SPL-24 T10: red until workbook nodes attach their cache"]
 fn workbook_node_reads_its_sheets_from_the_attached_cache() {
     let root = tempfile::tempdir().unwrap();
     let dirs = dirs_in(root.path());
@@ -54,16 +53,20 @@ fn workbook_node_reads_its_sheets_from_the_attached_cache() {
         )
         .unwrap();
     assert_eq!(tables, 0, "the node copied its sheets into memory");
-    let path = cache.to_string_lossy().into_owned();
+    // Ledger L123 P2-3: the attached path is a link in the node's own spill folder to the
+    // cache's inode, read-only.
+    let spill = fs::canonicalize(setting(&guard.conn, "temp_directory")).unwrap();
     let databases = attached(&guard.conn);
     assert!(
-        databases
-            .iter()
-            .any(
-                |(_, attached_path, readonly)| attached_path.as_deref() == Some(&*path)
-                    && *readonly
-            ),
-        "the cache is not attached read-only: {databases:?}"
+        databases.iter().any(|(_, attached_path, readonly)| {
+            *readonly
+                && attached_path.as_deref().is_some_and(|link| {
+                    let link = Path::new(link);
+                    fs::canonicalize(link.parent().unwrap()).unwrap() == spill
+                        && same_file(link, &cache)
+                })
+        }),
+        "the cache is not attached read-only through a link in {spill:?}: {databases:?}"
     );
     assert_eq!(
         databases.len(),
@@ -72,8 +75,21 @@ fn workbook_node_reads_its_sheets_from_the_attached_cache() {
     );
 }
 
+/// Same device and inode on Unix; elsewhere only the folder is checked (ledger L123 P2-3).
+#[cfg(unix)]
+fn same_file(link: &Path, cache: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let (link, cache) = (fs::metadata(link).unwrap(), fs::metadata(cache).unwrap());
+    (link.dev(), link.ino()) == (cache.dev(), cache.ino())
+}
+
+#[cfg(not(unix))]
+fn same_file(_: &Path, _: &Path) -> bool {
+    true
+}
+
 /// SEC-5 with the cache attached: the node may read that one file and nothing else, and may
-/// never write it. Green today (nothing is attached); must stay green after T10.
+/// never write it.
 #[test]
 fn workbook_node_cannot_write_its_cache_or_reach_another_file() {
     let root = tempfile::tempdir().unwrap();

@@ -231,3 +231,62 @@ async fn workbook_node_answers_match_the_copying_node() {
         expected.as_object().unwrap().len()
     );
 }
+
+/// Review P3-1 (ledger L131): a `quark:sheet:` comment marks a sheet only while the cache it
+/// names is attached in this engine. A user's own view carrying one stays a VIEW, and its sorted
+/// page reads the view rather than a rowid it does not have.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_users_view_with_a_sheet_comment_stays_a_view() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("user.duckdb");
+    duckdb::Connection::open(&file)
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE t AS SELECT * FROM (VALUES (2), (1), (3)) AS v(n); \
+             CREATE VIEW v AS SELECT n FROM t; \
+             COMMENT ON VIEW v IS 'quark:sheet:\"cache_0123456789abcdef\"';",
+        )
+        .unwrap();
+    let state = AppState::load(Dirs {
+        data: root.path().join("data"),
+        cache: root.path().join("cache"),
+    })
+    .unwrap();
+    let app = quark_core::router(state);
+    let (status, node) = send(
+        &app,
+        "POST",
+        "/api/nodes/attach",
+        Some(json!({"path": file.to_string_lossy()})),
+    )
+    .await;
+    assert_eq!(status, 201, "{}", String::from_utf8_lossy(&node));
+    let node: Value = serde_json::from_slice(&node).unwrap();
+    let node = node["id"].as_str().unwrap();
+
+    let datasets = json_of(&app, "GET", &format!("/api/nodes/{node}/datasets"), None).await;
+    let view = datasets
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["name"] == "v")
+        .unwrap_or_else(|| panic!("no dataset v in {datasets}"));
+    assert_eq!(view["type"], "VIEW", "{datasets}");
+
+    let page = json_of(
+        &app,
+        "POST",
+        &format!(
+            "/api/nodes/{node}/datasets/{}/query",
+            view["id"].as_str().unwrap()
+        ),
+        Some(json!({"page": 1, "page_size": 10,
+                    "sorts": [{"column": "n", "direction": "desc"}]})),
+    )
+    .await;
+    assert_eq!(
+        page["rows"],
+        json!([{"n": 3}, {"n": 2}, {"n": 1}]),
+        "{page}"
+    );
+}

@@ -180,7 +180,7 @@ That's about 3.2 bytes of memory per inflated byte, about 3,100 times the file's
 
 **Patch.**
 - Lock flat-file nodes with `lock_down_paths`, listing the file and its cache files, as workspaces already do (`runtime/mount.rs:108-126`).
-- Workbook nodes copy every sheet into memory and detach the cache before lockdown, so they can use `lock_down_dirs(&conn, &[])`.
+- Workbook nodes attach their cache read-only, through a link in their own spill folder, before lockdown, so they can use `lock_down_dirs(&conn, &[])` (SPL-24 T10).
 - Give each engine its own spill folder, `duckdb-tmp/<engine id>`, removed when the engine drops.
 
 **Test that fails today.** In `runtime/engine/tests.rs`, put two CSV files in one folder and open a node on the first. `SELECT * FROM read_text('<second>')` must fail with a Permission Error. Today it returns the second file's bytes.

@@ -200,7 +200,7 @@ Each task is one commit with its own red tests. Run the full gate at the baselin
    - 4,097 columns gives a 422 in under 1 s.
    - 4,096 columns gives a 200.
 9. **T9 (R1, Q5): defer null fractions on unsorted filtered pages** (L106: T1 already defers sorted undeduped pages). After T2, use SPL-22 T4's pending path when the target has more than 100,000 rows, more than 100 rows match, and nullable columns remain after T1. Red tests: SPL-22 T4's, for undeduped requests. Perf: the 52-column NULL-fixture page is at most 30 ms.
-10. **T10 (R8, N5, Q3): workbook nodes attach their cache read-only.** In `mount/workbook.rs:60-73`, and `lock_down_dirs` admits that one file. A security reviewer rechecks SEC-5 and SEC-6. Red tests:
+10. **T10 (R8, N5, Q3): workbook nodes attach their cache read-only.** In `mount/workbook.rs:60-73`, through a link in the node's own spill folder, so `lock_down_dirs` still lists no file. A security reviewer rechecks SEC-5 and SEC-6. Red tests:
     - The node's in-memory database holds no tables.
     - The SEC-5 and SEC-6 tests stay green.
     - T7's delete also works while the node is open.

@@ -184,3 +184,10 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t10b-recheck | SPL-24 T10b | security recheck | opus-high | briefs/spl24-t10b-recheck.md | ship; R-1 + N-2 fixed in L128 |
 | spl24-t8-timing | SPL-24 T8 | relative timing bound | opus-low | briefs/spl24-t8-timing.md | done; gate passed |
 | spl24-t10b-final | SPL-24 T10b | R-1 + N-2 | opus-medium | briefs/spl24-t10b-final.md | done; mutants red, full core green |
+| spl24-t10-code | SPL-24 T10 | code | opus-high | briefs/spl24-t10-code.md | done; 18.5 → 0.8 MB/node |
+| spl24-t10-review | SPL-24 T10 | security review | opus-max | briefs/spl24-t10-review.md | ship; 2 P2 rulings, 3 P3 (L131) |
+| spl24-t10-fix | SPL-24 T10 | review fixes | opus-medium | briefs/spl24-t10-fix.md | done; 704/0 |
+| spl24-t10-recheck | SPL-24 T10 | recheck | opus-high | briefs/spl24-t10-recheck.md | ship; P2-A 0.45 ms/call (L132) |
+| spl24-t10-p2a | SPL-24 T10 | P2-A Rust-side marker check | opus-medium | briefs/spl24-t10-p2a.md | done; 0.98 → 0.34 ms |
+| spl24-t10-p2a-recheck | SPL-24 T10 | P2-A recheck | opus-medium | briefs/spl24-t10-p2a-recheck.md | ship |
+| spl24-t8-diagnose | SPL-24 T8 | diagnose CI refusal cost | opus-high | briefs/spl24-t8-diagnose.md | running |
