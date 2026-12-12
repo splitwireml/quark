@@ -88,3 +88,10 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl23-b6a-tests | SPL-23 b6a deps + audit | tests first | sonnet-medium | briefs/spl23-b6a-tests.md | done; 11 red |
 | spl23-b6a-code | SPL-23 b6a | code | opus-high | briefs/spl23-b6a-code.md | done; gate full PASSED; audits clean; SBOM to SPL-27 |
 | spl23-b6a-review | SPL-23 b6a | review | opus-high | briefs/spl23-b6a-review.md | ship; 4 P2 accepted (L66); blocked once on an rm prompt, declined |
+| spl23-b6b-tests | SPL-23 b6b calamine/zip bump | tests first | sonnet-medium | briefs/spl23-b6b-tests.md | done; 4 red; zip fix 9.0.5 |
+| spl23-b6b-code | SPL-23 b6b | code | opus-high | briefs/spl23-b6b-code.md | done; 3 new parse paths bounded; gate full PASSED; CRLF fix (L70) |
+| spl23-b6b-review | SPL-23 b6b | security review | opus-high | briefs/spl23-b6b-review.md | ship + N1 P1 (nesting, since b2) + 3 P2 |
+| spl23-b6b-fix1 | SPL-23 b6b | N1 depth cap + P2s | opus-high | briefs/spl23-b6b-fix1.md | done; N1 422 at 11 MB; P2-b 0.06 s |
+| spl23-b6b-recheck1 | SPL-23 b6b | recheck | opus-high | briefs/spl23-b6b-recheck1.md | fix: N1b long tag names 3.06 GiB |
+| spl23-b6b-fix2 | SPL-23 b6b | N1b name cap | opus-medium | briefs/spl23-b6b-fix2.md | done; repro 422 at 13.5 MB |
+| spl23-b6b-recheck2 | SPL-23 b6b | recheck | opus-high | briefs/spl23-b6b-recheck2.md | ship; variants within +24 MiB |

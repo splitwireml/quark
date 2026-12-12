@@ -9,7 +9,12 @@ use anyhow::Result;
 use quick_xml::events::Event;
 
 use super::cells::Cells;
+pub(super) use super::parts::add_targets;
+#[cfg(test)]
+pub(super) use super::parts::is_whole_part;
+use super::parts::{RELS, WHOLE_PARTS, WORKBOOK, entry, raw_basename, workbook_parts};
 use super::runs::Runs;
+use super::styles::Styles;
 
 /// What a workbook is checked against before calamine opens it (SEC-3, ledger L33 and L39).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,34 +37,6 @@ pub const BUDGET: Budget = Budget {
     run: 1 << 20,
 };
 
-/// The most a relationships part may inflate to (ledger L41): a real one is a few KiB, and the
-/// check holds `workbook.xml.rels` whole to read its targets.
-const RELS: u64 = 1 << 20;
-
-/// The most `workbook.xml` may inflate to (ledger L43): a real one is KB to a few MB, and calamine
-/// joins its `definedName` text whole.
-const WORKBOOK: u64 = 16 << 20;
-
-/// Basenames of the parts calamine 0.36.1 reads whole, in whatever folder `_rels/.rels` puts them.
-/// Revisit on a calamine bump (SEC-10), or if its `picture` feature, which reads `xl/media`, is on.
-const WHOLE_PARTS: [&str; 5] = [
-    ".rels",
-    "workbook.xml.rels",
-    "workbook.xml",
-    "sharedstrings.xml",
-    "styles.xml",
-];
-
-/// The last segment of an entry name as calamine looks names up: `\` read as `/`, ASCII lowercased.
-pub(super) fn basename(name: &str) -> String {
-    let name = name.replace('\\', "/").to_ascii_lowercase();
-    name.rsplit('/').next().unwrap_or_default().to_owned()
-}
-
-pub(super) fn is_whole_part(name: &str) -> bool {
-    WHOLE_PARTS.contains(&basename(name).as_str())
-}
-
 #[derive(Debug, thiserror::Error)]
 #[error("Workbook is too large to open")]
 pub(crate) struct WorkbookTooLarge;
@@ -69,6 +46,15 @@ pub(crate) struct WorkbookTooLarge;
 #[derive(Debug, thiserror::Error)]
 #[error("Password-protected or legacy (.xls) workbooks aren't supported")]
 pub(crate) struct WorkbookUnsupported;
+
+/// The deepest nesting any part may hold. quick-xml keeps every open tag's name, and a sheet has
+/// no size cap, so deep nesting would grow without bound; a real worksheet nests about 7 deep.
+const MAX_DEPTH: u32 = 1_000;
+
+/// The longest element name any part may hold. The depth cap bounds how many names quick-xml
+/// keeps open, this bounds each one, so the open-tag stack stays near 1 MiB; the longest name in
+/// real OOXML is about 30 bytes (`x14:conditionalFormattings`, recheck N1b, ledger L73).
+pub(super) const MAX_NAME: usize = 1 << 10;
 
 const OLE_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
@@ -89,34 +75,47 @@ pub(super) fn check(mut reader: impl Read + Seek, budget: Budget, with_sheets: b
     }
     reader.rewind()?;
     let mut archive = zip::ZipArchive::new(reader)?;
+    let books = workbook_parts(&mut archive, budget)?;
+    let is_whole = |name: &str| {
+        WHOLE_PARTS.contains(&name)
+            || books.contains(name)
+            || name
+                .strip_suffix(".rels")
+                .is_some_and(|book| books.contains(book))
+    };
     let wanted: HashSet<String> = archive
-        .file_names()
-        .filter(|name| !is_whole_part(name))
-        .map(basename)
+        .file_names_raw()
+        .map(raw_basename)
+        .filter(|name| !is_whole(name))
         .collect();
     let mut sheets = HashSet::new();
     let mut is_clear = true;
     let mut total_left = budget.total;
     for index in 0..archive.len() {
-        let part = archive.by_index(index)?;
-        let name = basename(part.name());
-        if !WHOLE_PARTS.contains(&name.as_str()) {
+        let part = entry(&mut archive, index)?;
+        let name = raw_basename(part.name_raw());
+        if !is_whole(&name) {
             continue;
         }
         let mut remaining = budget.part.min(total_left);
         if name.ends_with(".rels") {
             remaining = remaining.min(RELS);
         }
-        if name == "workbook.xml" {
+        if books.contains(&name) {
             remaining = remaining.min(WORKBOOK);
         }
-        // Holds one workbook.xml.rels, at most `RELS`, to read its targets.
-        let mut rels = (name == "workbook.xml.rels").then(Vec::new);
+        // Holds one workbook part's `.rels`, at most `RELS`, to read its targets.
+        let is_book_rels = name
+            .strip_suffix(".rels")
+            .is_some_and(|book| books.contains(book));
+        let mut rels = is_book_rels.then(Vec::new);
+        let is_styles = name == "styles.xml";
         // Read one byte past the allowance to distinguish an exact fit from an overflow.
         let count = scan(
             part.take(remaining.saturating_add(1)),
             budget,
             rels.as_mut(),
+            is_styles,
         )?;
         if count > remaining {
             return Err(WorkbookTooLarge.into());
@@ -127,59 +126,24 @@ pub(super) fn check(mut reader: impl Read + Seek, budget: Budget, with_sheets: b
         }
     }
     for index in (0..archive.len()).filter(|_| with_sheets) {
-        let part = archive.by_index(index)?;
-        let name = basename(part.name());
+        let part = entry(&mut archive, index)?;
+        let name = raw_basename(part.name_raw());
         // Media and embedded objects are never read, unless a relationship names them as a sheet.
-        if !WHOLE_PARTS.contains(&name.as_str()) && (!is_clear || sheets.contains(&name)) {
-            scan(part, budget, None)?;
+        if !is_whole(&name) && (!is_clear || sheets.contains(&name)) {
+            scan(part, budget, None, false)?;
         }
     }
     Ok(())
 }
-
-/// Adds to `named` each name in `wanted` that is the last path segment, lowercased, of a quoted
-/// value in `rels`. Every sheet calamine resolves through these relationships is then in `named`.
-/// False when calamine may decode the values to something other than their raw bytes: an
-/// entity, a byte outside printable ASCII, or an encoding other than UTF-8.
-pub(super) fn add_targets(
-    rels: &[u8],
-    wanted: &HashSet<String>,
-    named: &mut HashSet<String>,
-) -> bool {
-    let rels = rels.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(rels);
-    let is_plain = |byte: &u8| matches!(byte, b' '..=b'~' | b'\t' | b'\n' | b'\r') && *byte != b'&';
-    if !rels.iter().all(is_plain) {
-        return false;
-    }
-    let text = rels.to_ascii_lowercase();
-    let label = b"encoding";
-    let declared = text
-        .windows(label.len())
-        .enumerate()
-        .filter(|(_, at)| at == label);
-    for (at, _) in declared {
-        let rest = &text[at + label.len()..];
-        if !(rest.starts_with(b"=\"utf-8\"") || rest.starts_with(b"='utf-8'")) {
-            return false;
-        }
-    }
-    for quote in *b"\"'" {
-        for value in text.split(|&byte| byte == quote) {
-            let last = value.rsplit(|&byte| byte == b'/' || byte == b'\\').next();
-            // Plain ASCII, so always UTF-8.
-            if let Some(Ok(last)) = last.map(std::str::from_utf8)
-                && wanted.contains(last)
-            {
-                named.insert(last.to_owned());
-            }
-        }
-    }
-    true
-}
-
 /// Inflates `part`, failing once one XML event in it, or one value calamine joins, spans more
-/// than `budget.run` bytes; keeps the bytes in `kept` when given, and returns how many it read.
-fn scan(part: impl Read, budget: Budget, kept: Option<&mut Vec<u8>>) -> Result<u64> {
+/// than `budget.run` bytes, or, for `is_styles`, once the styles calamine builds from it could
+/// take more than `budget.part`; keeps the bytes in `kept` when given, and returns how many it read.
+pub(super) fn scan(
+    part: impl Read,
+    budget: Budget,
+    kept: Option<&mut Vec<u8>>,
+    is_styles: bool,
+) -> Result<u64> {
     let mut tee = Tee {
         part,
         runs: Runs::new(budget.run),
@@ -187,7 +151,7 @@ fn scan(part: impl Read, budget: Budget, kept: Option<&mut Vec<u8>>) -> Result<u
         count: 0,
         is_over: false,
     };
-    let parsed = parse(&mut tee, budget);
+    let parsed = parse(&mut tee, budget, is_styles);
     if tee.is_over {
         return Err(WorkbookTooLarge.into());
     }
@@ -196,7 +160,7 @@ fn scan(part: impl Read, budget: Budget, kept: Option<&mut Vec<u8>>) -> Result<u
 
 /// Reads `tee` with calamine's parser settings, so each element is the element calamine sees.
 /// `Runs` sees every byte first, so the parser never buffers an event longer than `budget.run`.
-fn parse(tee: &mut impl Read, budget: Budget) -> Result<()> {
+fn parse(tee: &mut impl Read, budget: Budget, is_styles: bool) -> Result<()> {
     let mut xml = quick_xml::Reader::from_reader(BufReader::new(tee));
     let config = xml.config_mut();
     config.check_end_names = false;
@@ -205,20 +169,46 @@ fn parse(tee: &mut impl Read, budget: Budget) -> Result<()> {
     config.expand_empty_elements = true;
     // Each string takes at least 5 bytes, `<si/>`, so no part holds more than `part / 5`.
     let mut cells = Cells::new(budget.run, budget.part / 5);
+    let mut styles = Styles::default();
+    let mut depth = 0_u32;
     let mut buf = Vec::new();
     loop {
         buf.clear();
         let start = xml.buffer_position();
         match xml.read_event_into(&mut buf) {
-            Ok(Event::Eof) => return Ok(()),
-            Ok(event) => cells.see(&event, xml.buffer_position() - start)?,
+            Ok(Event::Eof) => break,
+            Ok(event) => {
+                // quick-xml keeps the name of every open tag, even with `check_end_names` off.
+                let name_len = match &event {
+                    Event::Start(tag) => {
+                        depth += 1;
+                        tag.name().as_ref().len()
+                    }
+                    Event::Empty(tag) => tag.name().as_ref().len(),
+                    Event::End(tag) => {
+                        depth = depth.saturating_sub(1);
+                        tag.name().as_ref().len()
+                    }
+                    _ => 0,
+                };
+                if depth > MAX_DEPTH || name_len > MAX_NAME {
+                    return Err(WorkbookTooLarge.into());
+                }
+                let len = xml.buffer_position() - start;
+                cells.see(&event, len)?;
+                styles.see(&event, len);
+            }
             // calamine stops at the same error, so it joins nothing after it; still count the rest.
             Err(_) => {
                 io::copy(xml.get_mut(), &mut io::sink())?;
-                return Ok(());
+                break;
             }
         }
     }
+    if is_styles && styles.bytes() > budget.part {
+        return Err(WorkbookTooLarge.into());
+    }
+    Ok(())
 }
 
 /// Passes a part's bytes through `Runs` and counts them before the parser sees them.

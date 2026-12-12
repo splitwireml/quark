@@ -187,7 +187,7 @@ async fn xlsx_export_of_one_million_rows_meets_its_cap() {
 /// 100,000 rows by 10 columns: numbers in odd columns and text in even ones.
 fn write_workbook(path: &Path) {
     let mut workbook = Workbook::new();
-    let sheet = workbook.add_worksheet_with_constant_memory();
+    let sheet = workbook.add_worksheet_with_constant_memory().unwrap();
     sheet.set_name("Orders").unwrap();
     for column in 0..WORKBOOK_COLUMNS {
         sheet

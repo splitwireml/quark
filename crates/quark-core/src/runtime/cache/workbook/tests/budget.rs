@@ -93,7 +93,7 @@ fn workbook_check_accepts_exact_budgets_and_rejects_one_byte_less() {
     ];
     for index in 0..archive.len() {
         let part = archive.by_index(index).unwrap();
-        if whole.contains(&part.name()) {
+        if whole.contains(&part.name().unwrap().as_ref()) {
             exact.part = exact.part.max(part.size());
             exact.total += part.size();
         }
@@ -303,10 +303,11 @@ pub(super) fn edited(bytes: &[u8], name: &str, edit: impl Fn(&str) -> String) ->
         let mut part = archive.by_index(index).unwrap();
         let mut content = Vec::new();
         part.read_to_end(&mut content).unwrap();
-        if part.name() == name {
+        let part_name = part.name().unwrap().into_owned();
+        if part_name == name {
             content = edit(std::str::from_utf8(&content).unwrap()).into_bytes();
         }
-        out.start_file(part.name(), zip::write::SimpleFileOptions::default())
+        out.start_file(part_name, zip::write::SimpleFileOptions::default())
             .unwrap();
         out.write_all(&content).unwrap();
     }

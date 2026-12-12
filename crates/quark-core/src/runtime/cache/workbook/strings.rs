@@ -28,16 +28,16 @@ impl Shared {
 
     pub(super) fn see(&mut self, event: &Event<'_>, most_strings: u64) -> Result<()> {
         *self = match (std::mem::replace(self, Self::Done), event) {
-            (Self::Head, Event::Start(tag)) if tag.local_name().as_ref() == b"sst" => {
+            (Self::Head, Event::Start(tag)) if tag.local_name().as_ref() == "sst" => {
                 if !announces_at_most(tag, most_strings) {
                     return Err(WorkbookTooLarge.into());
                 }
                 Self::Strings
             }
-            (Self::Strings, Event::Start(tag)) if tag.local_name().as_ref() == b"si" => {
-                Self::Text(Text::new(tag.name().as_ref().to_vec()))
+            (Self::Strings, Event::Start(tag)) if tag.local_name().as_ref() == "si" => {
+                Self::Text(Text::new(tag.name().as_ref().to_owned()))
             }
-            (Self::Strings, Event::End(tag)) if tag.local_name().as_ref() == b"sst" => Self::Done,
+            (Self::Strings, Event::End(tag)) if tag.local_name().as_ref() == "sst" => Self::Done,
             (Self::Text(mut text), event) => {
                 if text.see(event) {
                     Self::Strings
@@ -55,7 +55,7 @@ impl Shared {
 /// and a failed allocation aborts the process. True when every `uniqueCount` value in `sst` is
 /// empty, or plain digits of at most `most`; any other value is unclear, so false.
 fn announces_at_most(sst: &BytesStart<'_>, most: u64) -> bool {
-    let raw = sst.attributes_raw();
+    let raw = sst.attributes_raw().as_bytes();
     let key = b"uniqueCount";
     (0..raw.len())
         .filter(|&at| raw[at..].starts_with(key))
@@ -84,14 +84,14 @@ fn announces_at_most(sst: &BytesStart<'_>, most: u64) -> bool {
 /// One `<si>` or `<is>` as calamine's `read_string_with_bufs` reads it.
 pub(super) struct Text {
     /// The exact name of the end tag that ends it.
-    closing: Vec<u8>,
+    closing: String,
     is_phonetic: bool,
     /// The open `<t>`, by exact name.
-    pub(super) run: Option<Vec<u8>>,
+    pub(super) run: Option<String>,
 }
 
 impl Text {
-    pub(super) fn new(closing: Vec<u8>) -> Self {
+    pub(super) fn new(closing: String) -> Self {
         Self {
             closing,
             is_phonetic: false,
@@ -102,17 +102,17 @@ impl Text {
     /// Takes the next event; true once the string ends.
     pub(super) fn see(&mut self, event: &Event<'_>) -> bool {
         if let Some(run) = &self.run {
-            if matches!(event, Event::End(tag) if tag.name().as_ref() == run.as_slice()) {
+            if matches!(event, Event::End(tag) if tag.name().as_ref() == run.as_str()) {
                 self.run = None;
             }
             return false;
         }
         match event {
-            Event::End(tag) if tag.name().as_ref() == self.closing.as_slice() => return true,
-            Event::Start(tag) if tag.local_name().as_ref() == b"rPh" => self.is_phonetic = true,
-            Event::End(tag) if tag.local_name().as_ref() == b"rPh" => self.is_phonetic = false,
-            Event::Start(tag) if tag.local_name().as_ref() == b"t" && !self.is_phonetic => {
-                self.run = Some(tag.name().as_ref().to_vec());
+            Event::End(tag) if tag.name().as_ref() == self.closing.as_str() => return true,
+            Event::Start(tag) if tag.local_name().as_ref() == "rPh" => self.is_phonetic = true,
+            Event::End(tag) if tag.local_name().as_ref() == "rPh" => self.is_phonetic = false,
+            Event::Start(tag) if tag.local_name().as_ref() == "t" && !self.is_phonetic => {
+                self.run = Some(tag.name().as_ref().to_owned());
             }
             _ => {}
         }

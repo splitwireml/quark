@@ -1,21 +1,15 @@
 # cargo audit reads this file. Every ignored ID carries its reason (SEC-10, ledger L64).
 [advisories]
 ignore = [
-  # calamine 0.36.1, CFB/OLE2 parser: 6b, L64 (bump to 0.39+). Quark calls only Xlsx::new.
-  "RUSTSEC-2026-0436",
-  # calamine 0.36.1, .xls/.xlsb/.ods readers: 6b, L64. Quark never opens those formats.
-  "RUSTSEC-2026-0628",
-  # zip 8.6.0 (via calamine and rust_xlsxwriter): 6b, L64. zip 6.0.0 is build-time only (libduckdb-sys
-  # DUCKDB_DOWNLOAD_LIB path, unused with `bundled`) and follows duckdb-rs. Neither uses extract,
-  # ZipStreamReader, AES or the legacy decoders; only the deflate features are compiled.
-  "RUSTSEC-2026-0367", # zip extract: SUID/SGID bits; 6b, L64
-  "RUSTSEC-2026-0368", # zip extract: symlink targets; 6b, L64
-  "RUSTSEC-2026-0369", # zip extract: permissions through symlinks; 6b, L64
-  "RUSTSEC-2026-0429", # zip extract: symlink abort; 6b, L64
-  "RUSTSEC-2026-0545", # zip AES: auth code unchecked; 6b, L64
-  "RUSTSEC-2026-0546", # zip extract: absolute symlink targets; 6b, L64
-  "RUSTSEC-2026-0547", # zip legacy decoders preallocate; 6b, L64
-  "RUSTSEC-2026-0548", # zip ZipStreamReader names; 6b, L64
+  # zip 6.0.0 only: libduckdb-sys's build dependency (DUCKDB_DOWNLOAD_LIB path, unused with
+  # `bundled`); never runs on user files and follows duckdb-rs (L67). Every runtime zip is 9.9.0.
+  "RUSTSEC-2026-0367", # zip 6.0.0 extract: SUID/SGID bits; build-only: libduckdb-sys
+  "RUSTSEC-2026-0368", # zip 6.0.0 extract: symlink targets; build-only: libduckdb-sys
+  "RUSTSEC-2026-0369", # zip 6.0.0 extract: permissions through symlinks; build-only: libduckdb-sys
+  "RUSTSEC-2026-0429", # zip 6.0.0 extract: symlink abort; build-only: libduckdb-sys
+  "RUSTSEC-2026-0545", # zip 6.0.0 AES: auth code unchecked; build-only: libduckdb-sys
+  "RUSTSEC-2026-0547", # zip 6.0.0 legacy decoders preallocate; build-only: libduckdb-sys
+  "RUSTSEC-2026-0548", # zip 6.0.0 ZipStreamReader names; build-only: libduckdb-sys
   # Unmaintained, no fixed version: track (SEC-10).
   "RUSTSEC-2026-0543", # chrono 0.4.45: unmaintained, no replacement release; track
   "RUSTSEC-2026-0555", # chrono-tz 0.10.4 (dev only): unmaintained; track

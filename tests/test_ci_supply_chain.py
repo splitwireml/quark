@@ -5,6 +5,9 @@ YAML action-reference checks plus text and JSON checks over workflows and manife
 
 import json
 import re
+import shutil
+import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -352,3 +355,100 @@ def test_arrow_is_pinned_exactly():
     assert all(v == ARROW_VERSION for v in pins.values()), f"arrow must be {ARROW_VERSION}: {pins}"
     lock = read(ROOT / "Cargo.lock")
     assert re.search(r'name = "arrow"\nversion = "58\.4\.1"', lock), "Cargo.lock must resolve arrow to 58.4.1"
+
+
+B6B_IDS = [f"RUSTSEC-2026-{n}" for n in ("0436", "0628", "0367", "0368", "0369", "0429", "0545", "0546", "0547", "0548")]
+CORE_CARGO = ROOT / "crates" / "quark-core" / "Cargo.toml"
+
+
+def dep_version(name):
+    """The version string of a quark-core dependency, `=` and range operators stripped; None if absent."""
+    text = read(CORE_CARGO)
+    match = re.search(rf'^{re.escape(name)}\s*=\s*(?:"([^"]+)"|\{{[^}}]*version\s*=\s*"([^"]+)")', text, re.MULTILINE)
+    assert match, f"{name} is not declared in {CORE_CARGO.name}"
+    return match.group(1) or match.group(2)
+
+
+def version_tuple(spec):
+    return tuple(int(p) for p in re.search(r"\d+(?:\.\d+)*", spec).group(0).split("."))
+
+
+def test_cargo_audit_no_longer_ignores_the_calamine_and_zip_advisories():
+    # L67: an ID may stay only for zip 6.0.0, libduckdb-sys's build dependency, marked on its line.
+    lines = read(ROOT / ".cargo" / "audit.toml").splitlines()
+    still = [i for i in B6B_IDS for line in lines if i in line and "build-only: libduckdb-sys" not in line]
+    assert not still, f"fixed by calamine 0.39 / zip 9.0.5, drop from audit.toml: {still}"
+
+
+@pytest.mark.parametrize(
+    "name,minimum",
+    [("calamine", (0, 39)), ("rust_xlsxwriter", (0, 105)), ("zip", (9, 0, 5))],  # zip: RUSTSEC-2026-0548 patched >= 9.0.5
+)
+def test_core_dependency_is_at_the_fixed_version(name, minimum):
+    spec = dep_version(name)
+    got = version_tuple(spec)
+    assert got[: len(minimum)] >= minimum, f"{name} {spec} is below {minimum}"
+
+
+def test_quick_xml_stays_pinned_exactly():
+    # The SEC-3 preflight must parse exactly as calamine does, so quick-xml keeps its `=` pin.
+    assert dep_version("quick-xml").startswith("="), f"quick-xml must be pinned with =, got {dep_version('quick-xml')}"
+
+
+# Review P2-a (b6b): audit.toml ignores the zip advisories for every zip, so the lockfile keeps
+# L67's exception narrow: zip 6.0.0 only as libduckdb-sys's build dependency, any other zip patched.
+ZIP_BUILD_ONLY = "6.0.0"
+
+
+def zip_problems(lock):
+    """What in a Cargo.lock text breaks L67: a zip other than 6.0.0 below 9.0.5, or 6.0.0 needed by a crate other than libduckdb-sys."""
+    packages = tomllib.loads(lock)["package"]
+    versions = [p["version"] for p in packages if p["name"] == "zip"]
+    problems = [f"zip {v} is below 9.0.5" for v in versions if v != ZIP_BUILD_ONLY and version_tuple(v) < (9, 0, 5)]
+    # Cargo writes a bare "zip" while one zip is locked, "zip <version>" once there are more.
+    names = {f"zip {ZIP_BUILD_ONLY}"} | ({"zip"} if versions == [ZIP_BUILD_ONLY] else set())
+    users = sorted(p["name"] for p in packages if names & set(p.get("dependencies", [])))
+    problems += [f"{user} needs zip {ZIP_BUILD_ONLY}" for user in users if user != "libduckdb-sys"]
+    return problems
+
+
+def test_cargo_lock_keeps_zip_6_build_only():
+    assert zip_problems(read(ROOT / "Cargo.lock")) == []
+
+
+LOCK_ZIP = """
+[[package]]
+name = "{name}"
+version = "1.0.0"
+dependencies = [{deps}]
+
+[[package]]
+name = "zip"
+version = "{zip}"
+"""
+
+
+@pytest.mark.parametrize(
+    "zip,name,deps,expected",
+    [
+        ("6.0.0", "libduckdb-sys", '"zip"', []),
+        ("9.0.5", "calamine", '"zip"', []),
+        ("8.2.0", "calamine", '"zip"', ["zip 8.2.0 is below 9.0.5"]),
+        ("6.0.0", "calamine", '"zip"', ["calamine needs zip 6.0.0"]),
+        ("6.0.0", "calamine", '"zip 6.0.0"', ["calamine needs zip 6.0.0"]),
+    ],
+)
+def test_zip_lock_check_sees_unpatched_and_runtime_zips(zip, name, deps, expected):
+    assert zip_problems(LOCK_ZIP.format(zip=zip, name=name, deps=deps)) == expected
+
+
+def test_zip_6_is_not_in_the_runtime_graph():
+    cargo = shutil.which("cargo")
+    if not cargo:
+        pytest.skip("cargo is not installed")
+    args = [cargo, "tree", "--locked", "--offline", "-e", "normal", "--target", "all", "-i", f"zip@{ZIP_BUILD_ONLY}"]
+    tree = subprocess.run(args, cwd=ROOT, capture_output=True, text=True)
+    if tree.returncode != 0:
+        # The python CI job fetches no crates; the core job runs this after building.
+        pytest.skip(f"cargo tree cannot resolve offline: {tree.stderr.strip()[:200]}")
+    assert tree.stdout.strip() == "", f"zip {ZIP_BUILD_ONLY} reaches the runtime:\n{tree.stdout}"

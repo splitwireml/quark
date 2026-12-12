@@ -221,9 +221,11 @@ mod cells;
 mod check;
 #[cfg(test)]
 pub(crate) mod fixtures;
+mod parts;
 mod rows;
 mod runs;
 mod strings;
+mod styles;
 #[cfg(test)]
 mod tests;
 mod text;

@@ -11,7 +11,7 @@ use super::strings::{Shared, Text};
 /// processing instruction inside one cell or shared string, plus every tag inside the `<t>`, `<v>`
 /// or `<f>` whose content it reads. Rich-text markup outside `<t>` is not counted.
 ///
-/// It follows calamine 0.36.1 step for step rather than by the shape of the XML: its worksheet
+/// It follows calamine 0.39.0 step for step rather than by the shape of the XML: its worksheet
 /// reader (`XlsxCellReader::new`, `next_cell`, `read_value`) and its shared strings reader
 /// (`read_shared_strings`), both over every part, since a relationship can make any part a sheet.
 /// So it is in a cell or a string exactly when calamine is, and a count only restarts when
@@ -82,7 +82,7 @@ enum Child {
     /// An `<f>` or `<v>`, by exact name. calamine reads to the first end tag of that name, or, for
     /// some, to the one that matches it when the name nests. A nested start tag of that name is
     /// refused, so the two agree.
-    Value(Vec<u8>),
+    Value(String),
     /// An `<is>`.
     Text(Text),
 }
@@ -100,17 +100,19 @@ impl Sheet {
 
     fn see(&mut self, event: &Event<'_>) -> Result<()> {
         *self = match (std::mem::replace(self, Self::Done), event) {
-            (Self::Head, Event::Start(tag)) if tag.local_name().as_ref() == b"sheetData" => {
+            (Self::Head, Event::Start(tag)) if tag.local_name().as_ref() == "sheetData" => {
                 Self::Rows
             }
-            (Self::Head, Event::Start(tag)) if tag.local_name().as_ref() == b"dimension" => {
-                if let Some(reference) = attribute(tag, b"ref")? {
+            (Self::Head, Event::Start(tag)) if tag.local_name().as_ref() == "dimension" => {
+                if let Some(reference) = attribute(tag, "ref")? {
                     let ends = reference
                         .value
+                        .as_bytes()
                         .split(|byte| *byte == b':')
                         .map(check_reference)
                         .collect::<Result<Vec<_>>>()?;
-                    // calamine subtracts the start from the end unchecked.
+                    // calamine 0.36 subtracted the start from the end unchecked; 0.39 orders the
+                    // corners, but a reversed range still has no place in a real workbook.
                     if let [(start_column, start_row), (end_column, end_row)] = ends[..]
                         && (end_column < start_column || end_row < start_row)
                     {
@@ -119,37 +121,39 @@ impl Sheet {
                 }
                 Self::Head
             }
-            (Self::Rows, Event::Start(tag)) if tag.local_name().as_ref() == b"row" => {
-                if let Some(reference) = attribute(tag, b"r")? {
-                    check_reference(&reference.value)?;
+            (Self::Rows, Event::Start(tag)) if tag.local_name().as_ref() == "row" => {
+                if let Some(reference) = attribute(tag, "r")? {
+                    check_reference(reference.value.as_bytes())?;
                 }
                 Self::Rows
             }
-            (Self::Rows, Event::Start(tag)) if tag.local_name().as_ref() == b"c" => {
-                if let Some(reference) = attribute(tag, b"r")? {
-                    check_reference(&reference.value)?;
+            (Self::Rows, Event::Start(tag)) if tag.local_name().as_ref() == "c" => {
+                if let Some(reference) = attribute(tag, "r")? {
+                    check_reference(reference.value.as_bytes())?;
                 }
                 Self::Cell(Child::None)
             }
-            (Self::Rows, Event::End(tag)) if tag.local_name().as_ref() == b"sheetData" => {
-                Self::Done
-            }
+            (Self::Rows, Event::End(tag)) if tag.local_name().as_ref() == "sheetData" => Self::Done,
             (Self::Cell(Child::None), Event::Start(tag)) => {
-                let name = tag.name().as_ref().to_vec();
+                let name = tag.name().as_ref().to_owned();
                 match tag.local_name().as_ref() {
-                    b"is" => Self::Cell(Child::Text(Text::new(name))),
-                    b"v" | b"f" => Self::Cell(Child::Value(name)),
+                    "is" => Self::Cell(Child::Text(Text::new(name))),
+                    "v" | "f" => Self::Cell(Child::Value(name)),
                     // calamine fails: "Expecting 'v, f, or is' node".
                     _ => Self::Done,
                 }
             }
-            (Self::Cell(Child::None), Event::End(tag)) if tag.local_name().as_ref() == b"c" => {
+            (Self::Cell(Child::None), Event::End(tag)) if tag.local_name().as_ref() == "c" => {
                 Self::Rows
             }
-            (Self::Cell(Child::Value(name)), Event::Start(tag)) if tag.name().as_ref() == name => {
+            (Self::Cell(Child::Value(name)), Event::Start(tag))
+                if tag.name().as_ref() == name.as_str() =>
+            {
                 return Err(WorkbookTooLarge.into());
             }
-            (Self::Cell(Child::Value(name)), Event::End(tag)) if tag.name().as_ref() == name => {
+            (Self::Cell(Child::Value(name)), Event::End(tag))
+                if tag.name().as_ref() == name.as_str() =>
+            {
                 Self::Cell(Child::None)
             }
             (Self::Cell(Child::Text(mut text)), event) => {
@@ -167,7 +171,7 @@ impl Sheet {
 
 /// The attribute `name` of `tag`, failing on any duplicated attribute (recheck N2): quick-xml's
 /// lookup stops at the first `r`, while calamine keeps the last, so a second one would go unchecked.
-fn attribute<'a>(tag: &'a BytesStart<'_>, name: &[u8]) -> Result<Option<Attribute<'a>>> {
+fn attribute<'a>(tag: &'a BytesStart<'_>, name: &str) -> Result<Option<Attribute<'a>>> {
     let mut found = None;
     for attribute in tag.attributes() {
         let attribute = attribute?;
@@ -178,9 +182,9 @@ fn attribute<'a>(tag: &'a BytesStart<'_>, name: &[u8]) -> Result<Option<Attribut
     Ok(found)
 }
 
-/// Calamine 0.36.1 uses unchecked arithmetic for A1 references (SEC-18): base 26 for the
-/// letters, base 10 for the digits. Check the raw attribute bytes it reads before it can overflow
-/// or allocate a wide sheet, and return the 1-based (column, row), 0 for a part that is missing.
+/// Calamine 0.36.1 used unchecked arithmetic for A1 references (SEC-18): base 26 for the letters,
+/// base 10 for the digits. 0.39.0 refuses references past the grid; the check still reads the raw
+/// attribute bytes before calamine can overflow or allocate a wide sheet, and return the 1-based (column, row), 0 for a part that is missing.
 /// A column past `XFD` and a row of 0 or past 1,048,576 are refused.
 fn check_reference(reference: &[u8]) -> Result<(u32, u32)> {
     let letters = reference

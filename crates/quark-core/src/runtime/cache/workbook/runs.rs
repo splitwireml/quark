@@ -4,7 +4,8 @@ use anyhow::Result;
 
 use super::WorkbookTooLarge;
 
-/// Where quick-xml 0.41, as calamine drives it, is within one event.
+/// Where quick-xml 0.42, as calamine drives it, is within one event. It delimits events as 0.41
+/// did, and also refuses an event that isn't UTF-8, which calamine and the check both stop at.
 #[derive(Clone, Copy)]
 enum At {
     Text,

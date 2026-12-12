@@ -10,7 +10,7 @@ arrow = { version = "=58.4.1", default-features = false, features = ["ipc"] }
 axum.workspace = true
 base64.workspace = true
 # Pinned: the SEC-3 check in runtime/cache/workbook mirrors its readers (ledger L42).
-calamine = "=0.36.1"
+calamine = "=0.39.0"
 chrono.workspace = true
 duckdb.workspace = true
 getrandom.workspace = true
@@ -18,8 +18,8 @@ getrandom.workspace = true
 hyper = { version = "1.11", features = ["http1", "server"] }
 hyper-util = { version = "0.1.21", features = ["tokio", "service"] }
 # The parser calamine reads workbooks with, so the SEC-3 check sees the same elements.
-quick-xml = "=0.41.0"
-rust_xlsxwriter = { version = "0.99.1", features = ["constant_memory"] }
+quick-xml = "=0.42.0"
+rust_xlsxwriter = { version = "0.105.0", features = ["constant_memory"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -30,7 +30,7 @@ tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
-zip = { version = "=8.6.0", default-features = false, features = ["deflate"] }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
 [target.'cfg(unix)'.dependencies]
 # Raises the open-file limit without `unsafe` (SEC-8).
