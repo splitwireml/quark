@@ -101,3 +101,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl27-fix1 | SPL-27 | P2s + nits | sonnet-medium | briefs/spl27-fix1.md | done; 79 pytest |
 | spl27-recheck1 | SPL-27 | recheck | opus-high | briefs/spl27-recheck1.md | ship; 2 nits |
 | spl27-fix2 | SPL-27 | fail-closed script | haiku-high | briefs/spl27-fix2.md | done; 80 pytest |
+| spl20-tests | SPL-20 xlsx row limit | tests first | sonnet-medium | briefs/spl20-tests.md | done; 4 red |
+| spl20-code | SPL-20 | code | sol-medium | briefs/spl20-code.md | done; all gates pass |
+| spl20-review | SPL-20 | review | opus-high | briefs/spl20-review.md | ship; 3 P2 to fix (L78) |
+| spl20-fix1 | SPL-20 | 3 P2 | sonnet-medium | briefs/spl20-fix1.md | done; mutation-checked |
+| spl20-recheck1 | SPL-20 | recheck | opus-medium | briefs/spl20-recheck1.md | ship |
