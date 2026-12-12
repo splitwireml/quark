@@ -130,3 +130,10 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl22-t4-review | SPL-22 T4 | review | opus-high | briefs/spl22-t4-review.md | fix; P1-1 stale merge + 5 P2 (L97) |
 | spl22-t4-fix | SPL-22 T4 | review fixes | sol-high | briefs/spl22-t4-fix.md | done; all 5 fixed, grp 78/102 ms, sku 86/105 ms |
 | spl22-t4-recheck | SPL-22 T4 | recheck | opus-high | briefs/spl22-t4-recheck.md | ship; 2 P2 (L98) |
+| spl22-t4b-tests | SPL-22 T4b prefetch | tests first | opus-medium | briefs/spl22-t4b-tests.md | done; 2 new browser tests red, file green-able on WebKit |
+| spl22-t4b-code | SPL-22 T4b | code | sol-medium | briefs/spl22-t4b-code.md | done; WebKit 6/6, CI 58 |
+| spl22-t4b-review | SPL-22 T4b | review | opus-medium | briefs/spl22-t4b-review.md | fix; P1 skip passes, P2 unpinned step (L99) |
+| spl22-t4b-fix | SPL-22 T4b | review fixes | sol-medium | briefs/spl22-t4b-fix.md | done; TAP guard + step pin |
+| spl22-t4b-recheck | SPL-22 T4b | recheck | opus-medium | briefs/spl22-t4b-recheck.md | fix; P1-2 zero-test file passes (L100) |
+| spl22-t4b-fix2 | SPL-22 T4b | P1-2 fix | sol-low | briefs/spl22-t4b-fix2.md | done; 4 negatives rejected |
+| spl22-t4b-recheck2 | SPL-22 T4b | recheck 2 | opus-medium | briefs/spl22-t4b-recheck2.md | ship |

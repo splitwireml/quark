@@ -196,6 +196,32 @@ def test_tauri_cli_is_in_lockfile_with_integrity():
 CI_YML = ROOT / ".github" / "workflows" / "ci.yml"
 
 
+def test_live_job_runs_null_fractions_on_webkit():
+    jobs = yaml.safe_load(read(CI_YML))["jobs"]
+    assert any(
+        "test:null-fractions-browser" in step.get("run", "")
+        and step.get("env", {}).get("QUARK_LIVE_BROWSER") == "webkit"
+        for step in jobs["live"]["steps"]
+    ), "live job must run test:null-fractions-browser with QUARK_LIVE_BROWSER: webkit"
+
+
+@pytest.mark.parametrize("removed", ["step", "env"])
+def test_null_fractions_guard_rejects_missing_step_or_env(monkeypatch, removed):
+    original_read = read
+    document = yaml.safe_load(read(CI_YML))
+    steps = document["jobs"]["live"]["steps"]
+    step = next(step for step in steps if "test:null-fractions-browser" in step.get("run", ""))
+    if removed == "step":
+        steps.remove(step)
+    else:
+        del step["env"]["QUARK_LIVE_BROWSER"]
+    monkeypatch.setitem(globals(), "read", lambda path: (
+        yaml.safe_dump(document) if path == CI_YML else original_read(path)
+    ))
+    with pytest.raises(AssertionError, match="live job must run"):
+        test_live_job_runs_null_fractions_on_webkit()
+
+
 def test_width_ratios_run_only_on_macos_core():
     # One step runs every SPL-13, SPL-21 and SPL-22 width case (`*_the_same_at_8_and_52_columns`, L88).
     jobs = yaml.safe_load(read(CI_YML))["jobs"]

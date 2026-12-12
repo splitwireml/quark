@@ -215,6 +215,9 @@ jobs:
       - name: Install Playwright WebKit
         run: npx playwright install --with-deps webkit
         working-directory: frontend
+      - run: npm --prefix frontend run test:null-fractions-browser
+        env:
+          QUARK_LIVE_BROWSER: webkit
       - run: npm --prefix frontend run test:live
         env:
           PLAYWRIGHT_MODULE: ${{ github.workspace }}/frontend/node_modules/playwright/index.mjs

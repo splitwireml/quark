@@ -2714,10 +2714,8 @@
     void consumePendingSelect();
   }
   function prefetchContext() {
-    const targetNodeId = activeSqlNodeId || selectedNodeId;
-    const sql = sqlBase || activeSql || activeVersion?.sql;
-    if (!targetNodeId || !sql || !result) return null;
-    return { targetNodeId, sql, filters, sorts, dedupe_columns: dedupeColumns, key: currentQueryKey(), generation: requestId };
+    if (!resultRequest || !result) return null;
+    return { ...resultRequest, key: nullFractionsKey(resultRequest), generation: requestId };
   }
   let pendingFractionsKey = $derived(!loadingData && resultRequest && result?.columns.some(isNullFractionPending)
     ? nullFractionsKey(resultRequest) : '');
@@ -2747,12 +2745,12 @@
     const started = performance.now();
     try {
       const next = await api.querySql(context.targetNodeId, { sql: context.sql, page, page_size: result.page_size, filters: context.filters, sorts: context.sorts, dedupe_columns: context.dedupe_columns }, controller.signal);
-      if (controller.signal.aborted || context.generation !== requestId || context.key !== currentQueryKey() || !result) return;
+      if (controller.signal.aborted || context.generation !== requestId || !resultRequest || context.key !== nullFractionsKey(resultRequest) || !result) return;
       latencyMs = latencyEma(latencyMs, performance.now() - started);
       aheadCache = [...aheadCache.filter((entry) => entry.page !== next.page), { page: next.page, rows: next.rows, elapsed_ms: next.elapsed_ms }].slice(-2);
       fetchFailures.delete(page);
     } catch (reason) {
-      if (!controller.signal.aborted && context.generation === requestId && context.key === currentQueryKey()) {
+      if (!controller.signal.aborted && context.generation === requestId && resultRequest && context.key === nullFractionsKey(resultRequest)) {
         fetchFailures.set(page, { at: performance.now(), message: message(reason) });
       }
     } finally {
@@ -2779,7 +2777,7 @@
       // A viewport straddling the preview grid needs both small slices.
       const pages = pagesForRange(clamped, end, window.size, Math.ceil(total / window.size));
       const chunks = await Promise.all(pages.map((page) => api.querySql(context.targetNodeId, { sql: context.sql, page, page_size: window.size, filters: context.filters, sorts: context.sorts, dedupe_columns: context.dedupe_columns }, controller.signal)));
-      if (controller.signal.aborted || !dragHeld || context.generation !== requestId || context.key !== currentQueryKey()) return;
+      if (controller.signal.aborted || !dragHeld || context.generation !== requestId || !resultRequest || context.key !== nullFractionsKey(resultRequest)) return;
       snapshotCache = { start: (pages[0] - 1) * window.size, rows: concatRows(chunks.map((chunk) => chunk.rows)) };
     } catch { /* Retain visible rows; releasing retries with a full page. */ }
     finally { if (snapshotRequest === controller) snapshotRequest = null; }

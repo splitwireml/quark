@@ -12,7 +12,7 @@
     "benchmark:arrow": "node tests/arrow-benchmark.mjs",
     "test:live": "node tests/live/harness.mjs",
     "test:scroll-browser": "node tests/scroll-browser.mjs",
-    "test:null-fractions-browser": "node --test tests/null-fractions-browser.mjs",
+    "test:null-fractions-browser": "bash -o pipefail -c 'node --test --test-reporter=tap tests/null-fractions-browser.mjs \"$@\" | awk \"{ print } /^# pass [1-9][0-9]*$/ { passed=1 } /^# skipped 0$/ { skipped=1 } /^# todo 0$/ { todo=1 } /^ok [0-9]+ - .*\\.mjs$/ { empty=1 } END { exit !(passed && skipped && todo && !empty) }\"' --",
     "test:chart-scroll-browser": "node tests/chart-scroll-browser.mjs",
     "test:scatter-browser": "node tests/scatter-browser.mjs",
     "test:chart-palette-browser": "node tests/chart-palette-browser.mjs"
