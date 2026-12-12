@@ -137,3 +137,4 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl22-t4b-recheck | SPL-22 T4b | recheck | opus-medium | briefs/spl22-t4b-recheck.md | fix; P1-2 zero-test file passes (L100) |
 | spl22-t4b-fix2 | SPL-22 T4b | P1-2 fix | sol-low | briefs/spl22-t4b-fix2.md | done; 4 negatives rejected |
 | spl22-t4b-recheck2 | SPL-22 T4b | recheck 2 | opus-medium | briefs/spl22-t4b-recheck2.md | ship |
+| spl24-analysis | SPL-24 | analysis + plan | opus-max | briefs/spl24-analysis.md | done; all caps pass here, 10 tasks, Q1-Q6 (L105) |
