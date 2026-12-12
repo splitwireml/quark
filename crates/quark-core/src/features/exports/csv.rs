@@ -8,7 +8,7 @@ use super::service::{PreparedSheet, write_failed};
 use super::stream::for_each_batch;
 use crate::error::ApiResult;
 use crate::relation::rows::select_list;
-use crate::shared::encode::export::{ExportCell, csv_line, csv_text, export_cell, is_illegal_xml};
+use crate::shared::encode::export::ExportCell;
 
 /// Streams the sheet's rows into `output` as the Python `csv` writer would, and flushes it.
 pub(super) fn write_csv(
@@ -16,17 +16,16 @@ pub(super) fn write_csv(
     sheet: &PreparedSheet,
     output: &mut impl Write,
 ) -> ApiResult<()> {
-    let header: Vec<Option<String>> = sheet
-        .header
-        .iter()
-        .map(|name| {
-            let name = name.chars().filter(|c| !is_illegal_xml(*c)).collect();
-            csv_text(&ExportCell::Text(name))
-        })
-        .collect();
-    output
-        .write_all(csv_line(&header).as_bytes())
-        .map_err(write_failed)?;
+    let mut buffer = String::with_capacity(64 * 1024);
+    let single = sheet.columns.len() == 1;
+    for (position, name) in sheet.header.iter().enumerate() {
+        if position > 0 {
+            buffer.push(',');
+        }
+        ExportCell::Text(name.clone()).append_csv_field(&mut buffer, single);
+    }
+    buffer.push_str("\r\n");
+    output.write_all(buffer.as_bytes()).map_err(write_failed)?;
 
     let select = format!(
         "SELECT {} FROM ({})",
@@ -35,18 +34,21 @@ pub(super) fn write_csv(
     );
     for_each_batch(conn, &select, |batch| {
         for row in 0..batch.num_rows() {
-            let fields: Vec<Option<String>> = sheet
-                .columns
-                .iter()
-                .zip(batch.columns())
-                .map(|(meta, array)| {
-                    let cell = export_cell(array.as_ref(), row, &meta.type_name, &chrono::Local);
-                    csv_text(&cell)
-                })
-                .collect();
-            output
-                .write_all(csv_line(&fields).as_bytes())
-                .map_err(write_failed)?;
+            buffer.clear();
+            for (position, (meta, array)) in sheet.columns.iter().zip(batch.columns()).enumerate() {
+                if position > 0 {
+                    buffer.push(',');
+                }
+                ExportCell::append_csv_array(
+                    &mut buffer,
+                    array.as_ref(),
+                    row,
+                    &meta.type_name,
+                    single,
+                );
+            }
+            buffer.push_str("\r\n");
+            output.write_all(buffer.as_bytes()).map_err(write_failed)?;
         }
         Ok(())
     })?;

@@ -157,3 +157,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t5-tests | SPL-24 T5 | red tests | opus-medium | briefs/spl24-t5-tests.md | done; 2 red route + 2 red caps + guards; 4,096-col CI 3.9 s |
 | spl24-t5-code | SPL-24 T5 | code | sol-high | briefs/spl24-t5-code.md | done; confirm 1.82 -> 1.51 s, 4096 cols 3.75 -> 1.64 s |
 | spl24-t5-review | SPL-24 T5 | review | opus-high | briefs/spl24-t5-review.md | ship; differential identical over 5,053 cols |
+| spl24-t6-tests | SPL-24 T6 | tests | opus-medium | briefs/spl24-t6-tests.md | done; 31 parity cases identical, cap red 2425 ms |
+| spl24-t6-code | SPL-24 T6 | code | sol-high | briefs/spl24-t6-code.md | done; CSV 2425 -> 1421 ms |
+| spl24-t6-review | SPL-24 T6 | review | opus-high | briefs/spl24-t6-review.md | ship w/ P2-1 test gap + 4 P3 (L112) |
+| spl24-t6-fix | SPL-24 T6 | review fixes | sol-medium | briefs/spl24-t6-fix.md | done; M3 red in crate + parity |
+| spl24-t6-recheck | SPL-24 T6 | recheck | opus-medium | briefs/spl24-t6-recheck.md | ship |

@@ -212,6 +212,7 @@ Each task is one commit with its own red tests. Run the full gate at the baselin
 - **Item 11 and L94** (§2): at most 6 ms and 1 ms to gain. SPL-22 T3 also depends on the threshold.
 - **The SEC-3 pre-scan** (0.35 s, 19 % of confirm): it guards calamine against crafted input (L44), and folding it into the parse would weaken that guard. Confirm stays at 0.6 of its cap.
 - **The dirty heap after a wide import:** macOS reclaims it under memory pressure. Releasing it sooner needs unsafe `malloc_zone_pressure_relief` or an import subprocess.
+- **Skip phase 2 for empty columns** (T5 review P3, L111): about 25% off confirming a sparse wide sheet. Small; take it if wide sheets matter.
 - **Grouped and uncached SQL Views** (L27, 2.6 s and 0.2 s at 52 columns): the View is evaluated on every request, and T1 cannot reach it because there is no cache. That needs a result-table design.
 
 ## 5. Questions
