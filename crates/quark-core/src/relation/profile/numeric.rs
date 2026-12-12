@@ -26,8 +26,7 @@ pub fn profile(
         &format!(
             "count(*), count({field}), count(*) - count({field}), count(*) {finite}, \
              min({field}) {finite}, max({field}) {finite}, avg({field}) {finite}, \
-             stddev_samp({field}) {finite}, quantile_cont({field}, 0.25) {finite}, \
-             quantile_cont({field}, 0.5) {finite}, quantile_cont({field}, 0.75) {finite}"
+             stddev_samp({field}) {finite}, quantile_cont({field}, [0.25, 0.5, 0.75]) {finite}"
         ),
     )?;
     let finite_count = count_of(&stats[3]);
@@ -48,9 +47,9 @@ pub fn profile(
         "max": stats[5],
         "mean": stats[6],
         "stddev": stats[7],
-        "p25": stats[8],
-        "median": stats[9],
-        "p75": stats[10],
+        "p25": stats[8][0],
+        "median": stats[8][1],
+        "p75": stats[8][2],
         "histogram": histogram,
     }))
 }

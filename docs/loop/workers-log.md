@@ -148,3 +148,6 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t2-review | SPL-24 T2 | review | opus-high | briefs/spl24-t2-review.md | fix; P1 numbered display SQL (L107) |
 | spl24-t2-fix | SPL-24 T2 | review fix | sol-medium | briefs/spl24-t2-fix.md | done; plain display restored, mutation red |
 | spl24-t2-recheck | SPL-24 T2 | recheck | opus-medium | briefs/spl24-t2-recheck.md | ship; P3 builder.rs at cap (L108) |
+| spl24-t3-tests | SPL-24 T3 | red tests | opus-medium | briefs/spl24-t3-tests.md | done; 2 red route + 2 red caps + 3 guards |
+| spl24-t3-code | SPL-24 T3 | code | sol-medium | briefs/spl24-t3-code.md | done; stats 99.8 -> 63.5, box 61.9 -> 46.1 ms perf |
+| spl24-t3-review | SPL-24 T3 | review | opus-medium | briefs/spl24-t3-review.md | ship; P3 fixture types only |

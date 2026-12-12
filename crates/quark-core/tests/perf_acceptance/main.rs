@@ -7,7 +7,8 @@
 // `sorted.rs` the width case for a sort with ties (SPL-21), `macros.rs` the macro formula cases and
 // `spl22_baseline.rs` the record-only SPL-22 baselines, `cell_edits.rs` the cell-edit cases (SPL-22),
 // and `nulls.rs` the NULL-fixture page case (SPL-22 T3); `sorted.rs` also holds the plain sorted-page
-// width cases (SPL-24 T1), and `filtered.rs` the late rowid fetch cases (SPL-24 T2).
+// width cases (SPL-24 T1), `filtered.rs` the late rowid fetch cases (SPL-24 T2), and
+// `quantiles.rs` the one-quantile-list stats and box chart caps (SPL-24 T3).
 // The width cases (`*_the_same_at_8_and_52_columns`) run once `QUARK_PERF_WIDTH` is set; see `widths`.
 // Every case takes `SERIAL` first, so the cases never time each other. The route cases drive the
 // router over one shared 2M-row CSV and assert the median of a few runs against the confirmed cap.
@@ -20,6 +21,7 @@ mod dedupe_parity;
 mod filtered;
 mod macros;
 mod nulls;
+mod quantiles;
 mod routes;
 mod sorted;
 mod spl22_baseline;
