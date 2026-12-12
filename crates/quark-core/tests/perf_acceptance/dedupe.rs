@@ -19,7 +19,7 @@ use std::ops::RangeInclusive;
 
 const MAX_RATIO: f64 = 1.5;
 const COUNT_CAP_MS: f64 = 100.0;
-const PAGE_CAP_MS: f64 = 300.0;
+pub(super) const PAGE_CAP_MS: f64 = 300.0;
 const SELECTIVE_CAP_MS: f64 = 50.0;
 const ROWS_KEPT: i64 = 2_000_000;
 

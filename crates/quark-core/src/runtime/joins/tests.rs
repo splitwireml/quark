@@ -195,3 +195,26 @@ fn an_evicted_join_engine_finishes_its_running_queries() {
     assert!(slots.get("join_1").is_none());
     assert_eq!(count(&first, "SELECT 7").unwrap(), 7);
 }
+
+/// SPL-22 T3 (L85 Q4): a join engine, locked down by `open_join`, reads 1000 keys exactly.
+#[test]
+fn join_engine_sets_the_dynamic_or_filter_threshold_to_1000_after_lockdown() {
+    let root = tempfile::tempdir().unwrap();
+    let registry = [
+        entry(root.path(), "a1", None),
+        entry(root.path(), "b1", None),
+    ];
+    let state = started(root.path(), &registry, &[]);
+    let (left, right) = (source(&state, "a1"), source(&state, "b1"));
+
+    let (_, engine) = state
+        .open_join((&left, &data_item()), (&right, &data_item()))
+        .unwrap();
+
+    let threshold = count(
+        &engine,
+        "SELECT current_setting('dynamic_or_filter_threshold')::BIGINT",
+    )
+    .unwrap();
+    assert_eq!(threshold, 1000);
+}

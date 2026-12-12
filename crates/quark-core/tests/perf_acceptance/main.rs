@@ -5,7 +5,8 @@
 // The 2M-row setup and the timing helpers live here; `routes.rs` holds the spec section 9 cases and
 // `dedupe.rs` the dedupe width cases and `dedupe_parity.rs` the rowid parity check (SPL-13), and
 // `sorted.rs` the width case for a sort with ties (SPL-21), `macros.rs` the macro formula cases and
-// `spl22_baseline.rs` the record-only SPL-22 baselines, `cell_edits.rs` the cell-edit cases (SPL-22).
+// `spl22_baseline.rs` the record-only SPL-22 baselines, `cell_edits.rs` the cell-edit cases (SPL-22),
+// and `nulls.rs` the NULL-fixture page case (SPL-22 T3).
 // The width cases (`*_the_same_at_8_and_52_columns`) run once `QUARK_PERF_WIDTH` is set; see `widths`.
 // Every case takes `SERIAL` first, so the cases never time each other. The route cases drive the
 // router over one shared 2M-row CSV and assert the median of a few runs against the confirmed cap.
@@ -16,6 +17,7 @@ mod cell_edits;
 mod dedupe;
 mod dedupe_parity;
 mod macros;
+mod nulls;
 mod routes;
 mod sorted;
 mod spl22_baseline;

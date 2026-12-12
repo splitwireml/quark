@@ -71,7 +71,7 @@ fn write_null_source(path: &Path, is_wide: bool) {
 }
 
 /// The NULL fixture's 8- and 52-column sources, uploaded into the dedupe fixture's state.
-fn null_sources() -> &'static [Source; 2] {
+pub(super) fn null_sources() -> &'static [Source; 2] {
     static NULLS: OnceLock<[Source; 2]> = OnceLock::new();
     NULLS.get_or_init(|| {
         let state = &sources().state;

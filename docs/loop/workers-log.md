@@ -122,3 +122,6 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl22-t2-recheck | SPL-22 T2 | recheck | opus-high | briefs/spl22-t2-recheck.md | fix; P1-1 aliased star (L91) |
 | spl22-t2-fix2 | SPL-22 T2 | P1-1 fix | sol-medium | briefs/spl22-t2-fix2.md | done; alias guard red-green |
 | spl22-t2-recheck2 | SPL-22 T2 | recheck 2 | opus-high | briefs/spl22-t2-recheck2.md | ship |
+| spl22-t3-tests | SPL-22 T3 threshold | tests first | haiku-high | briefs/spl22-t3-tests.md | done; 6 red (NULL width 3.09x) |
+| spl22-t3-code | SPL-22 T3 | code | sol-medium | briefs/spl22-t3-code.md | done; NULL 3.15x->1.32x; core pass |
+| spl22-t3-review | SPL-22 T3 | review | opus-medium | briefs/spl22-t3-review.md | ship; 3 P2 (L94) |
