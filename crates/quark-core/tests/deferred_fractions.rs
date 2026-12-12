@@ -1,5 +1,5 @@
 //! Deferred null fractions (SPL-22 T4, plan option 3b, ledger L83(b), L85 Q3).
-// A deduped or sorted page over a cached target keeps fractions inline while it keeps at most 100
+// A deduped, sorted or filtered page over a cached target keeps fractions inline at most 100
 // rows or the target has at most 100,000 rows. Past both bounds the page sends `null` for every
 // column the source has NULLs in, 0.0 for the NULL-free ones and the exact total, and the follow-up
 // (`run_null_fractions`) fills the pending ones. The fixture's `n` is a function of the dedupe key,
@@ -202,17 +202,30 @@ fn deduped_page_of_a_target_of_at_most_100_000_rows_stays_inline() {
 }
 
 #[test]
-fn undeduped_filtered_page_stays_inline() {
-    // L106: undeduped unsorted filtered pages remain inline until SPL-24 T9.
+fn undeduped_filtered_page_defers_fractions_then_follow_up_matches_inline() {
+    // SPL-24 T2 extends T1's source profile and pending path to filtered cache pages.
     for target in targets() {
+        let small = engine(100_000);
         let engine = engine(150_000);
         let filtered = request(json!({
             "filters": [{"column": "id", "operator": "<", "value": 4000}],
         }));
         let body = page(&engine, &target, &filtered);
         assert_eq!(body["total_rows"], 4000, "{target:?}");
-        assert_eq!(fraction(&body, "n"), json!(0.25), "{target:?}");
+        assert_eq!(fraction(&body, "n"), Value::Null, "{target:?}");
+        assert_eq!(fraction(&body, "n100"), Value::Null, "{target:?}");
         assert_eq!(fraction(&body, "id"), json!(0.0), "{target:?}");
+        let exact = follow_up(&engine, &target, &filtered);
+        assert_eq!(exact["total_rows"], 4000, "{target:?}");
+        assert_eq!(fraction(&exact, "n"), json!(0.25), "{target:?}");
+        assert_eq!(fraction(&exact, "n100"), json!(0.25), "{target:?}");
+        let inline = page(&small, &target, &filtered);
+        assert_eq!(fractions(&exact), fractions(&inline), "{target:?}");
+        assert_eq!(
+            fractions(&page(&engine, &target, &filtered)),
+            fractions(&exact),
+            "{target:?}"
+        );
     }
 }
 

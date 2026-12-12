@@ -4,6 +4,27 @@ use super::*;
 use duckdb::Connection;
 
 #[test]
+fn filtered_unsorted_tables_without_a_cache_keep_the_plain_path() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE t AS SELECT 1 AS id")
+        .unwrap();
+    let target = Target::Dataset(crate::shared::ids::dataset_id("main", "t"));
+
+    assert!(
+        resolve_query(&conn, &target, false, false, true)
+            .unwrap()
+            .rowid_table
+            .is_none()
+    );
+    assert!(
+        resolve_query(&conn, &target, false, true, true)
+            .unwrap()
+            .rowid_table
+            .is_some()
+    );
+}
+
+#[test]
 fn parser_errors_while_describing_say_select_only() {
     let conn = Connection::open_in_memory().unwrap();
 

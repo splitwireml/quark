@@ -38,7 +38,7 @@ fn id_key(engine: &Engine, table: &str, direction: &str) -> String {
     };
     engine
         .read(None, |conn| {
-            let resolved = resolve_query(conn, &dataset(table), false, true).unwrap();
+            let resolved = resolve_query(conn, &dataset(table), false, true, false).unwrap();
             let built = build_with_rowid(
                 &resolved.table,
                 &resolved.display_table,

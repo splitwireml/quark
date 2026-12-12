@@ -160,7 +160,6 @@ pub(crate) fn build_with_rowid(
             }
         });
     }
-
     let mut seen = HashSet::new();
     if !request
         .dedupe_columns
@@ -170,14 +169,14 @@ pub(crate) fn build_with_rowid(
         return Err(ApiError::unprocessable("Invalid dedupe column"));
     }
     let mut orders = sorts::terms(columns, request)?;
-
     let (where_sql, where_shown) = match folded {
         Some((sql, shown)) => (format!(" WHERE {sql}"), format!(" WHERE {shown}")),
         None => (String::new(), String::new()),
     };
     let mut page = None;
     let mut kept = None;
-    let plain = request.dedupe_columns.is_empty() && (orders.is_empty() || rowid_table.is_none());
+    let plain = request.dedupe_columns.is_empty()
+        && (rowid_table.is_none() || (orders.is_empty() && request.filters.is_empty()));
     let (relation, display_relation, select) = if plain {
         // Unordered numbering cannot stabilize grouped/joined SQL across executions (L27).
         if !orders.is_empty() {
@@ -231,7 +230,11 @@ pub(crate) fn build_with_rowid(
     };
     Ok(BuiltQuery {
         ordered: format!("SELECT {select} FROM {relation}{order}"),
-        display: format!("SELECT {select} FROM {display_relation}{order}"),
+        display: if request.sorts.is_empty() && request.dedupe_columns.is_empty() {
+            format!("SELECT * FROM (SELECT * FROM {display_table}{where_shown})")
+        } else {
+            format!("SELECT {select} FROM {display_relation}{order}")
+        },
         relation: if request.dedupe_columns.is_empty() {
             format!("(SELECT * FROM {table}{where_sql})")
         } else {

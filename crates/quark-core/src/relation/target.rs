@@ -22,7 +22,7 @@ pub(crate) struct Resolved {
     pub(crate) table: String,
     pub(crate) display_table: String,
     pub(crate) columns: Vec<ColumnMeta>,
-    /// Table or cached projection carrying physical rowids for dedupe or sorts.
+    /// Table or cached projection carrying physical rowids for dedupe, sorts or filters.
     pub(crate) rowid_table: Option<String>,
     /// Parameters for placeholders inside `table`, bound before the filters'.
     pub(crate) lead: Vec<Value>,
@@ -46,7 +46,7 @@ pub(crate) fn describe_error(error: duckdb::Error) -> ApiError {
 }
 
 pub(crate) fn resolve(conn: &Connection, target: &Target) -> ApiResult<Resolved> {
-    resolve_query(conn, target, false, false)
+    resolve_query(conn, target, false, false, false)
 }
 
 pub(crate) fn resolve_query(
@@ -54,6 +54,7 @@ pub(crate) fn resolve_query(
     target: &Target,
     dedupe: bool,
     sorted: bool,
+    filtered: bool,
 ) -> ApiResult<Resolved> {
     match target {
         Target::Dataset(id) => {
@@ -65,14 +66,14 @@ pub(crate) fn resolve_query(
             let table = format!("{}.{}", quote_ident(&item.schema), quote_ident(&item.name));
             let columns = describe(conn, &table, &[]).map_err(internal)?;
             // A real column named rowid shadows DuckDB's physical row id.
-            let rowid_table = if (dedupe || sorted)
+            let rowid_table = if (dedupe || sorted || filtered)
                 && !columns
                     .iter()
                     .any(|meta| meta.name.eq_ignore_ascii_case("rowid"))
             {
                 match item.kind.as_str() {
                     "VIEW" => cache_table(conn, &item.schema, &item.name)?,
-                    "TABLE" if !dedupe => Some(table.clone()),
+                    "TABLE" if !dedupe && sorted => Some(table.clone()),
                     _ => None,
                 }
             } else {
@@ -101,7 +102,7 @@ pub(crate) fn resolve_query(
                 plain_sql: Some(sql.clone()),
                 error_prefix: "Invalid SQL query: ",
             };
-            if (dedupe || sorted)
+            if (dedupe || sorted || filtered)
                 && !resolved
                     .columns
                     .iter()

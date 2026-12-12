@@ -58,6 +58,7 @@ pub fn run_page(
         target,
         !request.dedupe_columns.is_empty(),
         !request.sorts.is_empty(),
+        !request.filters.is_empty(),
     )?;
     let built = build_with_rowid(
         &resolved.table,
@@ -195,6 +196,7 @@ pub fn run_null_fractions(
         target,
         !request.dedupe_columns.is_empty(),
         !request.sorts.is_empty(),
+        !request.filters.is_empty(),
     )?;
     let built = build_with_rowid(
         &resolved.table,

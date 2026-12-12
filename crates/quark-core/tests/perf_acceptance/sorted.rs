@@ -80,7 +80,7 @@ fn timed_original_page(source: &Source, sql_view: bool, page: i64) -> Duration {
 }
 
 /// Times one page of the dataset route: count, null fractions and Arrow rows.
-fn timed_dataset_page(source: &Source, body: &Value) -> Duration {
+pub(super) fn timed_dataset_page(source: &Source, body: &Value) -> Duration {
     let engine = sources().state.engine_for_node(source.node).unwrap();
     let target = Target::Dataset(source.dataset.clone());
     let request: QueryRequest = serde_json::from_value(body.clone()).unwrap();
