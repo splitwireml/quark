@@ -191,6 +191,7 @@ fn deleting_a_workbook_node_whose_cache_is_open_elsewhere() {
     let state = started(root.path(), &[], &[project("p")]);
     let book = workbook_file(root.path(), "book");
     confirm_workbook(&state, "w", &book, &["S1"], Some("p"));
+    #[cfg(unix)]
     let cache = workbook_cache(&state, &book, &["S1"]);
     let views = project_views(&state, "p").unwrap();
     assert!(!views.is_empty(), "the workspace mounts the workbook");

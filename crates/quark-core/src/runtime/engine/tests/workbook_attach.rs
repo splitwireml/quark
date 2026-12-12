@@ -33,6 +33,7 @@ fn sheet_rows(conn: &Connection, sheet: &str) -> i64 {
 
 /// Red until T10: the node holds no sheet tables in memory; it reads the attached cache.
 #[test]
+#[ignore = "SPL-24 T10: red until workbook nodes attach their cache"]
 fn workbook_node_reads_its_sheets_from_the_attached_cache() {
     let root = tempfile::tempdir().unwrap();
     let dirs = dirs_in(root.path());
