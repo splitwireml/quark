@@ -179,4 +179,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t10b-tests | SPL-24 T10b | red tests | opus-medium | briefs/spl24-t10b-tests.md | done; 8 red (5 breach, R-1, 2 seal) |
 | spl24-t10b-code | SPL-24 T10b | code | opus-high | briefs/spl24-t10b-code.md | done; 8 green + link seal test; only T10 reds left |
 | spl24-ci-fix | SPL-24 | CI fix (test cfg/ignore) | opus-low | briefs/spl24-ci-fix.md | done; host+linux clippy clean |
-| spl24-t10b-review | SPL-24 T10b | security review | opus-max | briefs/spl24-t10b-review.md | running |
+| spl24-t10b-review | SPL-24 T10b | security review | opus-max | briefs/spl24-t10b-review.md | ship; P2-1 cross-volume ruling, 5 P3 (L126) |
+| spl24-t10b-fix | SPL-24 T10b | review fixes | opus-high | briefs/spl24-t10b-fix.md | done; 5 tests, 5 mutants red, RAM-disk cross-volume pass |
+| spl24-t10b-recheck | SPL-24 T10b | security recheck | opus-high | briefs/spl24-t10b-recheck.md | ship; R-1 + N-2 fixed in L128 |
+| spl24-t8-timing | SPL-24 T8 | relative timing bound | opus-low | briefs/spl24-t8-timing.md | done; gate passed |
+| spl24-t10b-final | SPL-24 T10b | R-1 + N-2 | opus-medium | briefs/spl24-t10b-final.md | done; mutants red, full core green |

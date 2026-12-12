@@ -36,6 +36,11 @@ impl Dirs {
         self.cache.join("duckdb-tmp")
     }
 
+    /// Engines' private links to uploads, on the uploads' own volume; emptied at startup.
+    pub fn links(&self) -> PathBuf {
+        self.data.join("links")
+    }
+
     pub fn columnar(&self) -> PathBuf {
         self.cache.join("columnar")
     }
@@ -71,36 +76,86 @@ pub fn configure_spill(conn: &Connection, dirs: &Dirs) -> Result<(), EngineError
     set_temp_directory(conn, &spill)
 }
 
-/// An engine's own spill folder inside `duckdb-tmp`, removed when this drops (SEC-5).
+/// An engine's own folders, removed when this drops (SEC-5): its spill folder,
+/// `duckdb-tmp/<uuid>`, which also holds its links to caches, and its links folder,
+/// `links/<uuid>` under the data folder, which holds its links to uploads.
 #[derive(Debug)]
-pub(crate) struct EngineSpill(PathBuf);
+pub(crate) struct EngineSpill {
+    spill: PathBuf,
+    links: PathBuf,
+}
 
 impl EngineSpill {
+    /// New, empty folders of the engine's own: one pair per instance, so a reopened engine never
+    /// shares a folder with the one it replaces (ledger L59). Start-up empties `duckdb-tmp` and
+    /// `links`, which sweeps the folders a crash leaves behind.
+    pub(crate) fn create(dirs: &Dirs) -> io::Result<Self> {
+        let id = Uuid::new_v4().simple().to_string();
+        let folders = Self {
+            spill: dirs.spill().join(&id),
+            links: dirs.links().join(&id),
+        };
+        fs::create_dir_all(&folders.spill)?;
+        fs::create_dir_all(&folders.links)?;
+        Ok(folders)
+    }
+
     pub(crate) fn path(&self) -> &Path {
-        &self.0
+        &self.spill
+    }
+
+    /// Where the engine links uploads: a hard link can't cross volumes, so this sits on the
+    /// uploads' volume, outside every allowed directory (ledger L126).
+    pub(crate) fn links(&self) -> &Path {
+        &self.links
+    }
+
+    /// Makes `links/` and removes the folders a crash left there: only `<32-hex>` folders, the
+    /// names `create` gives, so anything else a user keeps there survives (ledger L128).
+    pub(crate) fn sweep_links(dirs: &Dirs) -> io::Result<()> {
+        let links = dirs.links();
+        fs::create_dir_all(&links)?;
+        for entry in fs::read_dir(&links)?.flatten() {
+            let name = entry.file_name();
+            let ours = name.len() == 32
+                && name
+                    .to_str()
+                    .is_some_and(|name| name.bytes().all(|b| b.is_ascii_hexdigit()));
+            if ours
+                && entry.file_type().is_ok_and(|kind| kind.is_dir())
+                && let Err(error) = fs::remove_dir_all(entry.path())
+            {
+                tracing::warn!(%error, folder = %entry.path().display(), "could not remove stale links");
+            }
+        }
+        Ok(())
+    }
+
+    /// Points `conn`'s `temp_directory` at the spill folder.
+    pub(crate) fn serve(&self, conn: &Connection) -> Result<(), EngineError> {
+        set_temp_directory(conn, &self.spill)
     }
 }
 
 impl Drop for EngineSpill {
     fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(&self.0)
-            && error.kind() != io::ErrorKind::NotFound
-        {
-            tracing::warn!(%error, folder = %self.0.display(), "could not remove a spill folder");
+        for folder in [&self.spill, &self.links] {
+            if let Err(error) = fs::remove_dir_all(folder)
+                && error.kind() != io::ErrorKind::NotFound
+            {
+                tracing::warn!(%error, folder = %folder.display(), "could not remove an engine folder");
+            }
         }
     }
 }
 
-/// Points `temp_directory` at a new folder of the engine's own, `duckdb-tmp/<uuid>`: one per
-/// instance, so a reopened engine never shares its folder with the one it replaces (ledger L59).
-/// Start-up empties `duckdb-tmp`, which sweeps the folders a crash leaves behind.
+/// Points `temp_directory` at a new folder of the engine's own (`EngineSpill::create`).
 pub(crate) fn configure_engine_spill(
     conn: &Connection,
     dirs: &Dirs,
 ) -> Result<EngineSpill, EngineError> {
-    let spill = EngineSpill(dirs.spill().join(Uuid::new_v4().simple().to_string()));
-    fs::create_dir_all(&spill.0)?;
-    set_temp_directory(conn, &spill.0)?;
+    let spill = EngineSpill::create(dirs)?;
+    spill.serve(conn)?;
     Ok(spill)
 }
 

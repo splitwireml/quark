@@ -9,16 +9,19 @@ use duckdb::Connection;
 use serde::Serialize;
 
 use self::attach::attach_alias;
-pub(crate) use self::attach::attach_cache;
+use self::attach::read_path;
+pub(crate) use self::attach::{attach_cache, source_file};
 use self::datasets::attached_datasets;
 pub(crate) use self::datasets::mark_cache_view;
 use self::workbook::is_workbook;
 use crate::relation::describe::{DatasetInfo, describe};
 use crate::runtime::cache::columnar_key::{ColumnarJob, ColumnarKey};
 use crate::runtime::cache::responses::source_files;
-use crate::runtime::dirs::{Dirs, configure_engine_spill, duckdb_config, lock_down_paths};
+use crate::runtime::dirs::{
+    Dirs, EngineSpill, configure_engine_spill, duckdb_config, lock_down_paths,
+};
 use crate::runtime::engine::{Engine, EngineKind};
-use crate::runtime::registry::{ProjectRecord, SourceRecord};
+use crate::runtime::registry::{ProjectRecord, SourceRecord, upload_files};
 use crate::shared::ids::{database_alias, dataset_id, source_schema, view_id};
 use crate::shared::sql::{quote_ident, scan_expression, sql_string};
 
@@ -92,12 +95,14 @@ impl Engine {
         let mut paths = Vec::with_capacity(sources.len());
         let mut caches = HashMap::new();
         for source in sources {
-            if is_database(&source.source) {
-                paths.extend(database_paths(&source.source));
+            // An upload is listed by its link in the links folder, a user's own file in place.
+            // Caches need no entry: they are read through links in the spill folder.
+            let file = read_path(source, spill.links())?;
+            if is_database(&file) {
+                paths.extend(database_paths(&file));
             } else {
-                paths.push(source.source.to_string_lossy().into_owned());
+                paths.push(file.to_string_lossy().into_owned());
             }
-            // Caches need no entry: they are attached through links in the spill folder.
             if let Some(job) = import_job(source)
                 && job.key.is_ready(&dirs.cache)
             {
@@ -116,6 +121,7 @@ impl Engine {
         engine.caches = caches;
         engine.cache_dir.clone_from(&dirs.cache);
         engine.source_files = source_files(sources);
+        engine.uploads = upload_files(sources);
         Ok(engine)
     }
 
@@ -139,7 +145,7 @@ impl Engine {
             source,
             &self.caches,
             &self.cache_dir,
-            spill.path(),
+            spill,
         )?;
         primary.mounted.insert(source.id.clone(), views.clone());
         Ok(views)
@@ -152,17 +158,18 @@ fn mount_source(
     source: &SourceRecord,
     caches: &HashMap<ColumnarKey, PathBuf>,
     cache_dir: &Path,
-    spill: &Path,
+    folders: &EngineSpill,
 ) -> anyhow::Result<Vec<ViewInfo>> {
+    let spill = folders.path();
     if is_workbook(&source.source) {
         return workbook::mount(conn, project, source, cache_dir, spill);
     }
-    let path = source.source.to_string_lossy();
     if is_database(&source.source) {
         let alias = database_alias(&source.id);
+        let file = source_file(source, folders.links())?;
         conn.execute_batch(&format!(
             "ATTACH {} AS {} (READ_ONLY)",
-            sql_string(&path),
+            sql_string(&file.to_string_lossy()),
             quote_ident(&alias)
         ))?;
         attached_datasets(conn, &alias)?
@@ -178,14 +185,14 @@ fn mount_source(
             })
             .collect()
     } else {
-        let scan = scan_expression(&path).ok_or_else(|| anyhow!("unsupported file type"))?;
         let job = import_job(source);
         let cached = job
             .as_ref()
             .and_then(|job| caches.get(&job.key).map(|file| (&job.key, file)));
         let origin = match cached {
             Some((key, file)) => attach_cache(conn, key, file, spill)?,
-            None => scan,
+            None => scan_expression(&source_file(source, folders.links())?.to_string_lossy())
+                .ok_or_else(|| anyhow!("unsupported file type"))?,
         };
         let name = source.dataset_name.as_deref().unwrap_or("data");
         let item = DatasetInfo {

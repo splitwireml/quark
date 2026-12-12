@@ -1,4 +1,4 @@
-//! Deleting cache files, uploads and orphans from the data folders.
+//! Deleting cache files, uploads and orphans from the data folders, and sealing what stays.
 
 use std::fs;
 use std::io;
@@ -50,8 +50,10 @@ pub(crate) fn remove_with_retry(path: &Path) {
     }
 }
 
-/// Deletes files in `uploads` that no registry entry points at, comparing canonical paths.
-pub(crate) fn remove_orphan_uploads(uploads: &Path, registry: &[RawRecord]) -> anyhow::Result<()> {
+/// Deletes files in `uploads` that no registry entry points at, comparing canonical paths, and
+/// seals the rest: uploads saved before they were sealed on arrival (SEC-5, ledger L123).
+/// A file that can't be deleted or sealed is logged: it must not stop the app from starting.
+pub(crate) fn tidy_uploads(uploads: &Path, registry: &[RawRecord]) -> anyhow::Result<()> {
     let referenced: Vec<PathBuf> = registry
         .iter()
         .filter_map(|record| record.get("source").and_then(Value::as_str))
@@ -62,10 +64,14 @@ pub(crate) fn remove_orphan_uploads(uploads: &Path, registry: &[RawRecord]) -> a
         let Ok(canonical) = fs::canonicalize(&path) else {
             continue;
         };
-        if canonical.is_file()
-            && !referenced.contains(&canonical)
-            && let Err(error) = fs::remove_file(&path)
-        {
+        if !canonical.is_file() {
+            continue;
+        }
+        if referenced.contains(&canonical) {
+            if let Err(error) = seal(&path) {
+                tracing::warn!(path = %path.display(), %error, "could not seal an upload");
+            }
+        } else if let Err(error) = fs::remove_file(&path) {
             tracing::warn!(path = %path.display(), %error, "could not delete orphan upload");
         }
     }

@@ -153,3 +153,7 @@ fn delete_releases_and_removes_file() {
     assert!(state.catalog().engines.is_empty());
     assert!(load_registry(&state.0.dirs.registry_file()).is_empty());
 }
+
+mod link;
+mod seal;
+mod volumes;

@@ -78,10 +78,14 @@ impl AppState {
                 .position(|source| source.id == node_id && source.project() == project_id)
                 .ok_or_else(|| ApiError::not_found("Node not found"))?;
             let source = catalog.sources.remove(index);
-            let engines = [
-                catalog.engines.remove(node_id),
-                catalog.engines.remove(&workspace_id),
-            ];
+            let engines = (
+                [
+                    catalog.engines.remove(node_id),
+                    catalog.engines.remove(&workspace_id),
+                ],
+                // A kept join over the file would pin it and keep serving its rows (L126 P3-1).
+                catalog.joins.remove_reading(&source.source),
+            );
             // Sources over the same file share one cache file: it stays while any of them is left.
             let cache = workbook::cache_key(&source)
                 .or_else(|| import_job(&source).map(|job| job.key))

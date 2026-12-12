@@ -11,7 +11,7 @@ use super::service::{supported_extension, upload_source, uploaded_name};
 use crate::error::{ApiError, ApiResult};
 use crate::relation::describe::datasets;
 use crate::runtime::AppState;
-use crate::runtime::files::remove_with_retry;
+use crate::runtime::files::{remove_with_retry, seal};
 use crate::runtime::mount::workbook::is_workbook;
 use crate::runtime::registry::DEFAULT_PROJECT_ID;
 use crate::runtime::state::cannot_open;
@@ -53,8 +53,8 @@ pub(super) async fn store(
     })
 }
 
-/// Adds the saved upload at `path` to the catalog, or stages a workbook until its sheets are confirmed;
-/// deletes the file when that fails.
+/// Seals the saved upload at `path` read-only and adds it to the catalog, or stages a workbook
+/// until its sheets are confirmed; deletes the file when that fails.
 pub fn register_upload(
     state: &AppState,
     project_id: Option<&str>,
@@ -62,7 +62,10 @@ pub fn register_upload(
     original_name: &str,
     path: &Path,
 ) -> ApiResult<Value> {
-    let result = if is_workbook(path) {
+    // SEC-5 (ledger L123, PRE-2): sealed before any engine opens it, so none can rewrite it.
+    let result = if let Err(error) = seal(path) {
+        Err(unsaved(error))
+    } else if is_workbook(path) {
         state.stage_workbook(project_id, node_id, original_name, path)
     } else {
         add_upload(state, project_id, node_id, original_name, path)

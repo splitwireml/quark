@@ -15,8 +15,8 @@ use crate::runtime::cache::columnar_key::ColumnarKey;
 use crate::runtime::cache::workbook::SheetTooWide;
 use crate::runtime::cache::workbook::{SheetTextTooLarge, WorkbookTooLarge, WorkbookUnsupported};
 use crate::runtime::catalog::Catalog;
-use crate::runtime::dirs::Dirs;
-use crate::runtime::files::{remove_cache_files, remove_orphan_uploads};
+use crate::runtime::dirs::{Dirs, EngineSpill};
+use crate::runtime::files::{remove_cache_files, tidy_uploads};
 use crate::runtime::joins::JoinSlots;
 use crate::runtime::mount::import_job;
 use crate::runtime::registry::{SourceRecord, default_project, load_projects, load_registry};
@@ -50,8 +50,7 @@ pub(crate) fn invalid_value(error: impl Display) -> ApiError {
     ApiError::unprocessable(format!("Invalid filter value: {error}"))
 }
 
-/// Deletes the leftovers of the last run. A file the system refuses to delete (Windows keeps
-/// an open one) is logged and skipped: it must not stop the app from starting.
+/// Deletes last run's leftovers; a refused delete (Windows keeps open files) is logged, not fatal.
 fn empty_folder(folder: &Path) {
     if let Err(error) = fs::remove_dir_all(folder)
         && error.kind() != io::ErrorKind::NotFound
@@ -83,6 +82,7 @@ impl AppState {
             empty_folder(folder);
             fs::create_dir_all(folder).with_context(|| format!("creating {}", folder.display()))?;
         }
+        EngineSpill::sweep_links(&dirs).context("creating the links folder")?;
 
         let mut projects = vec![default_project()];
         projects.extend(load_projects(&dirs.projects_file()));
@@ -92,7 +92,7 @@ impl AppState {
             .filter_map(SourceRecord::from_raw)
             .filter(|source| source.source.is_file())
             .collect();
-        remove_orphan_uploads(&uploads, &registry)?;
+        tidy_uploads(&uploads, &registry)?;
 
         let shared = Arc::new_cyclic(|weak: &Weak<Shared>| {
             let weak = weak.clone();

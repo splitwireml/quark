@@ -292,3 +292,71 @@ async fn delete_routes() {
     let (_, nodes) = send(&app, Method::GET, "/api/nodes", None).await;
     assert_eq!(nodes, json!([]));
 }
+
+/// SPL-24 T10b (ledger L123, PRE-2), red today: an upload is read-only on disk from the moment it
+/// arrives, through either route, a staged workbook included, and stays so once the workbook is
+/// confirmed. The same name uploaded twice still makes two sources that read.
+#[tokio::test]
+async fn uploads_are_read_only_when_they_arrive() {
+    let root = tempfile::tempdir().unwrap();
+    let (app, state) = app(root.path());
+    let database = root.path().join("facts.duckdb");
+    duckdb::Connection::open(&database)
+        .unwrap()
+        .execute_batch("CREATE TABLE items AS SELECT 1 AS a")
+        .unwrap();
+    let database = fs::read(&database).unwrap();
+    let mut book = rust_xlsxwriter::Workbook::new();
+    let sheet = book.add_worksheet();
+    sheet.set_name("Sales").unwrap();
+    sheet.write_string(0, 0, "a").unwrap();
+    sheet.write_number(1, 0, 1.0).unwrap();
+    let book = book.save_to_buffer().unwrap();
+    let uploads: [(&str, &str, &[u8]); 5] = [
+        ("/api/nodes/upload", "one.csv", b"a\n1\n"),
+        ("/api/nodes/upload", "one.csv", b"a\n1\n"),
+        ("/api/projects/p/sources/upload", "two.tsv", b"a\tb\n1\t2\n"),
+        ("/api/projects/p/sources/upload", "facts.duckdb", &database),
+        ("/api/nodes/upload", "book.xlsx", &book),
+    ];
+
+    let mut writable = Vec::new();
+    let mut ids = Vec::new();
+    for (uri, name, content) in uploads {
+        let (status, node) = upload(&app, uri, name, content).await;
+        assert!(matches!(status, 200 | 201), "{name}: {status} {node}");
+        let id = node["id"].as_str().unwrap().to_owned();
+        let saved = state.upload_path(&id, &name[name.rfind('.').unwrap()..]);
+        if !fs::metadata(&saved).unwrap().permissions().readonly() {
+            writable.push(format!("{name} via {uri}"));
+        }
+        ids.push(id);
+    }
+    let confirm = Request::builder()
+        .method(Method::POST)
+        .uri(format!("/api/nodes/upload/{}/confirm", ids[4]))
+        .header("content-type", "application/json")
+        .body(Body::from(r#"{"sheets": ["Sales"]}"#))
+        .unwrap();
+    let confirmed = app.clone().oneshot(confirm).await.unwrap().status();
+    assert_eq!(confirmed, 200);
+    if !fs::metadata(state.upload_path(&ids[4], ".xlsx"))
+        .unwrap()
+        .permissions()
+        .readonly()
+    {
+        writable.push("book.xlsx once confirmed".to_owned());
+    }
+
+    assert_ne!(ids[0], ids[1]);
+    for id in &ids[..2] {
+        let engine = state.engine_for_node(id).unwrap();
+        let count: i64 = engine
+            .primary()
+            .conn
+            .query_row("SELECT count(*) FROM main.one", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
+    }
+    assert!(writable.is_empty(), "writable uploads: {writable:?}");
+}
