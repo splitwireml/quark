@@ -41,6 +41,11 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test -p quark-core --locked
+      - name: Check macro formula width ratios
+        if: runner.os == 'macOS'
+        env:
+          QUARK_PERF_WIDTH: ratio
+        run: cargo test -p quark-core --locked --test perf_acceptance macro_formula_views_cost_the_same_at_8_and_52_columns -- --nocapture --test-threads 1
       - run: cargo test -p quark --locked
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:

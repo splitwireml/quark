@@ -65,11 +65,11 @@ pub(super) struct Source {
     /// The project node, and the SQL and columns of the View the UI opens there.
     pub(super) view_node: String,
     pub(super) view_sql: String,
-    columns: Vec<String>,
+    pub(super) columns: Vec<String>,
 }
 
 /// `buildMutationSql` (frontend/src/lib/mutation-sql.ts): the View with a formula column at `index`.
-fn mutation_sql(
+pub(super) fn mutation_sql(
     source: &str,
     columns: &[String],
     index: usize,
@@ -155,7 +155,7 @@ pub(super) fn sources() -> &'static Sources {
 }
 
 /// A first-page request sorted by `sort` descending and deduped on `key`, with `filters`.
-fn deduped(key: &str, sort: &str, filters: Value) -> Value {
+pub(super) fn deduped(key: &str, sort: &str, filters: Value) -> Value {
     json!({
         "page": 1,
         "page_size": 100,
@@ -166,7 +166,7 @@ fn deduped(key: &str, sort: &str, filters: Value) -> Value {
 }
 
 /// A filter on `id` above `floor` plus a number no earlier request used, so no cache answers it.
-fn above(floor: i64) -> Value {
+pub(super) fn above(floor: i64) -> Value {
     let fresh = FRESH.fetch_add(1, Ordering::Relaxed);
     json!([{"column": "id", "operator": ">", "value": floor + fresh}])
 }
@@ -285,7 +285,7 @@ pub(super) fn timed_sql_page(
 
 /// Times the `/sql` count and first page of each source's View as `view` writes it, for requests
 /// from `body`, and adds the caps: each within its cap, 52 columns within 1.5x of 8.
-fn add_width_case(
+pub(super) fn add_width_case(
     table: &mut Table,
     runtime: &tokio::runtime::Runtime,
     case: &str,
@@ -313,7 +313,7 @@ fn add_width_case(
 }
 
 /// A 50-value key keeps 50 rows; a unique key keeps all of them, so its page sorts 2M rows.
-const GROUPS: RangeInclusive<i64> = 50..=50;
+pub(super) const GROUPS: RangeInclusive<i64> = 50..=50;
 const ALL: RangeInclusive<i64> = 1_990_000..=ROWS_KEPT;
 
 #[test]

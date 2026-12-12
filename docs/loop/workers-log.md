@@ -111,3 +111,7 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl18-review | SPL-18 | review | opus-high | briefs/spl18-review.md | fix: P1 chart draft erased + 7 P2 |
 | spl18-fix1 | SPL-18 | P1 + P2s | sol-high | briefs/spl18-fix1.md | done; gates pass; count max 42 ms |
 | spl18-recheck1 | SPL-18 | recheck | opus-high | briefs/spl18-recheck1.md | ship; 2 optional P2 (L82) |
+| spl22-analysis | SPL-22 dedupe width | analysis + plan | opus-max | briefs/spl22-analysis.md | done; plan T1-T4, 4 questions (L85) |
+| spl22-t1-tests | SPL-22 T1 macros | tests first | opus-medium | briefs/spl22-t1-tests.md | done; route+perf+parity red |
+| spl22-t1-code | SPL-22 T1 | code | sol-high | briefs/spl22-t1-code.md | done; 52-col 88-102 ms (was 2.9-3.6 s); 605 core |
+| spl22-t1-review | SPL-22 T1 | review | opus-high | briefs/spl22-t1-review.md | ship; 3 P2 (L88) |

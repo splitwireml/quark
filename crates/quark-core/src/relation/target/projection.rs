@@ -140,7 +140,9 @@ fn row_wise(value: &Value, functions: &mut BTreeSet<String>) -> bool {
                         }
                     }
                     "FUNCTION" => {
-                        if value["schema"] != ""
+                        if (value["schema"] != ""
+                            && !(value["schema"] == "main"
+                                && value["function_name"] == "list_value"))
                             || value["catalog"] != ""
                             || value["distinct"] != false
                             || !value["filter"].is_null()
@@ -185,14 +187,32 @@ fn scalar_functions(conn: &Connection, names: &BTreeSet<String>) -> ApiResult<bo
         .map(|name| sql_string(name))
         .collect::<Vec<_>>()
         .join(", ");
+    // Pin the row-wise macro expansions; changed or shadowed definitions stay generic.
+    let macros = [
+        ("nullif", "CASE  WHEN ((a = b)) THEN (NULL) ELSE a END"),
+        ("date_add", "(date + \"interval\")"),
+        (
+            "split_part",
+            "CASE  WHEN (((string IS NOT NULL) AND (\"delimiter\" IS NOT NULL) AND (\"position\" IS NOT NULL))) THEN (COALESCE(string_split(string, \"delimiter\")[\"position\"], '')) ELSE NULL END",
+        ),
+        ("fdiv", "floor((x / y))"),
+        ("fmod", "(x - (y * floor((x / y))))"),
+        ("list_append", "list_concat(l, list_value(e))"),
+    ];
+    let macro_names = macros.map(|(name, _)| sql_string(name)).join(", ");
+    let definitions = macros
+        .map(|(name, body)| format!("WHEN {} THEN {}", sql_string(name), sql_string(body)))
+        .join(" ");
     let count: usize = conn
         .query_row(
-            // Reject macros and ambiguous names as well as aggregates and volatile scalars.
+            // Every catalog row must qualify, including same-named attached functions.
             &format!(
                 "SELECT count(*) FROM (SELECT function_name FROM duckdb_functions() \
              WHERE function_name IN ({names_sql}) GROUP BY function_name \
-             HAVING bool_and(coalesce(function_type = 'scalar' AND stability = 'CONSISTENT' \
-             AND internal AND NOT has_side_effects, false)))"
+             HAVING bool_and(coalesce(internal AND CASE WHEN function_name IN ({macro_names}) \
+             THEN function_type = 'macro' AND macro_definition = CASE function_name \
+             {definitions} END ELSE function_type = 'scalar' AND stability = 'CONSISTENT' \
+             AND NOT has_side_effects END, false)))"
             ),
             [],
             |row| row.get(0),

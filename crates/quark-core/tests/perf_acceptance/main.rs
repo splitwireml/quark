@@ -4,7 +4,8 @@
 // `cargo test -p quark-core --release --test perf_acceptance -- --ignored --nocapture`
 // The 2M-row setup and the timing helpers live here; `routes.rs` holds the spec section 9 cases and
 // `dedupe.rs` the dedupe width cases and `dedupe_parity.rs` the rowid parity check (SPL-13), and
-// `sorted.rs` the width case for a sort with ties (SPL-21).
+// `sorted.rs` the width case for a sort with ties (SPL-21), `macros.rs` the macro formula cases and
+// `spl22_baseline.rs` the record-only SPL-22 baselines (SPL-22).
 // Every case takes `SERIAL` first, so the cases never time each other. The route cases drive the
 // router over one shared 2M-row CSV and assert the median of a few runs against the confirmed cap.
 // clippy.toml allows unwrap only inside `#[test]` fns; the helpers below are test code too.
@@ -12,8 +13,10 @@
 
 mod dedupe;
 mod dedupe_parity;
+mod macros;
 mod routes;
 mod sorted;
+mod spl22_baseline;
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -382,4 +385,21 @@ async fn chart_case(perf: &Perf, case: &str, cap: Duration, spec: Value) {
         ("POST", uri.clone(), Some(body))
     })
     .await;
+}
+
+/// How the width cases run (SPL-22 Q1). They skip unless `QUARK_PERF_WIDTH` is set; set to `ratio`
+/// (CI, debug, macOS) they enforce only the 52/8 ratio, set to anything else the caps as well.
+#[derive(PartialEq)]
+enum Widths {
+    Skip,
+    RatioOnly,
+    All,
+}
+
+fn widths() -> Widths {
+    match std::env::var("QUARK_PERF_WIDTH").as_deref() {
+        Err(_) => Widths::Skip,
+        Ok("ratio") => Widths::RatioOnly,
+        Ok(_) => Widths::All,
+    }
 }

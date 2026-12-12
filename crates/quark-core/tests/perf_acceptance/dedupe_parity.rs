@@ -28,7 +28,7 @@ fn page(node: &str, target: &Target, body: &Value) -> (Value, Vec<Value>) {
 }
 
 /// Checks that each case's pages from `fast` on `node` equal those from `numbered`.
-fn assert_same_pages(
+pub(super) fn assert_same_pages(
     node: &str,
     fast: &Target,
     numbered: &Target,
@@ -83,7 +83,10 @@ fn rowid_and_row_numbering_keep_the_same_rows_in_the_same_order() {
 
 /// The View `change` writes over `source`, with the View's own SQL first as its source and then
 /// a no-op LIMIT over it, which is no projection of the cached scan, so its rows are numbered.
-fn fast_and_numbered(source: &Source, change: impl Fn(&Source) -> String) -> (Target, Target) {
+pub(super) fn fast_and_numbered(
+    source: &Source,
+    change: impl Fn(&Source) -> String,
+) -> (Target, Target) {
     let fast = change(source);
     let view_sql = format!(
         "SELECT * FROM ({}) LIMIT 9223372036854775807",

@@ -194,6 +194,22 @@ def test_tauri_cli_is_in_lockfile_with_integrity():
 # ---- SPL-23 batch 6a: audit job, floating versions, Docker pins, arrow pin (SEC-10, SEC-11, SEC-12) ----
 
 CI_YML = ROOT / ".github" / "workflows" / "ci.yml"
+
+
+def test_macro_width_ratios_run_only_on_macos_core():
+    jobs = yaml.safe_load(read(CI_YML))["jobs"]
+    steps = [step for step in jobs["core"]["steps"]
+             if step.get("env", {}).get("QUARK_PERF_WIDTH") == "ratio"]
+    assert len(steps) == 1
+    step = steps[0]
+    assert step.get("if") == "runner.os == 'macOS'"
+    assert step["run"] == (
+        "cargo test -p quark-core --locked --test perf_acceptance "
+        "macro_formula_views_cost_the_same_at_8_and_52_columns "
+        "-- --nocapture --test-threads 1"
+    )
+
+
 DOCKERFILE = ROOT / "Dockerfile"
 AUDIT_TOML = ROOT / ".cargo" / "audit.toml"
 ARROW_VERSION = "=58.4.1"
