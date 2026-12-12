@@ -12,6 +12,7 @@ use arrow::ipc::reader::StreamReader;
 use duckdb::Connection;
 use serde_json::json;
 use std::io::Cursor;
+use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
 

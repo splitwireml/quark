@@ -16,5 +16,5 @@ pub struct ColumnSummary {
     pub type_name: String,
     pub numeric: bool,
     pub profile_kind: Option<&'static str>,
-    pub null_fraction: f64,
+    pub null_fraction: Option<f64>,
 }

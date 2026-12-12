@@ -125,3 +125,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl22-t3-tests | SPL-22 T3 threshold | tests first | haiku-high | briefs/spl22-t3-tests.md | done; 6 red (NULL width 3.09x) |
 | spl22-t3-code | SPL-22 T3 | code | sol-medium | briefs/spl22-t3-code.md | done; NULL 3.15x->1.32x; core pass |
 | spl22-t3-review | SPL-22 T3 | review | opus-medium | briefs/spl22-t3-review.md | ship; 3 P2 (L94) |
+| spl22-t4-tests | SPL-22 T4 null fractions | measure + tests first | opus-medium | briefs/spl22-t4-tests.md | done; sku still 2.0-2.3x -> T4 needed; red tests |
+| spl22-t4-code | SPL-22 T4 | code | sol-high | briefs/spl22-t4-code.md | done; sku 1.17x, 639 core, pytest both, browser check |
+| spl22-t4-review | SPL-22 T4 | review | opus-high | briefs/spl22-t4-review.md | fix; P1-1 stale merge + 5 P2 (L97) |
+| spl22-t4-fix | SPL-22 T4 | review fixes | sol-high | briefs/spl22-t4-fix.md | done; all 5 fixed, grp 78/102 ms, sku 86/105 ms |
+| spl22-t4-recheck | SPL-22 T4 | recheck | opus-high | briefs/spl22-t4-recheck.md | ship; 2 P2 (L98) |

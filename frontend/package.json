@@ -7,11 +7,12 @@
     "dev": "vite",
     "build": "vite build",
     "check": "svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --experimental-strip-types --test tests/table-rows.test.js tests/aggregate-sql.test.js tests/clipboard.test.js tests/dashboard.test.js tests/join-sql.test.js tests/mutation-sql.test.js tests/row-scrollbar.test.js tests/scroll-prefetch.test.js tests/versioning.test.js tests/commands.test.js tests/visualize.test.js tests/chart-themes.test.js tests/theme.test.js tests/api-transport.test.js tests/downloads.test.js tests/polish.test.js",
+    "test": "node --experimental-strip-types --test tests/table-rows.test.js tests/aggregate-sql.test.js tests/clipboard.test.js tests/dashboard.test.js tests/join-sql.test.js tests/mutation-sql.test.js tests/row-scrollbar.test.js tests/scroll-prefetch.test.js tests/versioning.test.js tests/commands.test.js tests/visualize.test.js tests/chart-themes.test.js tests/theme.test.js tests/api-transport.test.js tests/downloads.test.js tests/polish.test.js tests/null-fractions.test.js",
     "test:mutation": "node --experimental-strip-types --test tests/mutation-sql.test.js",
     "benchmark:arrow": "node tests/arrow-benchmark.mjs",
     "test:live": "node tests/live/harness.mjs",
     "test:scroll-browser": "node tests/scroll-browser.mjs",
+    "test:null-fractions-browser": "node --test tests/null-fractions-browser.mjs",
     "test:chart-scroll-browser": "node tests/chart-scroll-browser.mjs",
     "test:scatter-browser": "node tests/scatter-browser.mjs",
     "test:chart-palette-browser": "node tests/chart-palette-browser.mjs"

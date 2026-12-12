@@ -52,6 +52,38 @@ pub(super) fn source_stats(
     })
 }
 
+/// Counts every kept row while retaining at most 101 numeric rowids for an inline measurement.
+pub(super) fn probe_kept_rows(
+    conn: &Connection,
+    kept: &str,
+    position: &str,
+    params: &[Value],
+) -> duckdb::Result<(u64, String)> {
+    conn.query_row(
+        &format!("SELECT count(*), coalesce(array_to_string(min({position}, 101), ','), '') FROM ({kept})"),
+        bind(params),
+        |row| {
+            let rows: String = row.get(1)?;
+            // A rowid relation enables DuckDB's dynamic filter; a literal IN list scans payloads.
+            Ok((row.get(0)?, format!("SELECT unnest([{rows}]::BIGINT[])")))
+        },
+    )
+}
+
+/// Marks nullable columns pending while preserving the exact kept-row count.
+pub(super) fn pending_stats(total_rows: u64, source: &StatsEntry) -> StatsEntry {
+    let mut columns = source.columns.clone();
+    for column in &mut columns {
+        if column.null_fraction != Some(0.0) {
+            column.null_fraction = None;
+        }
+    }
+    StatsEntry {
+        columns,
+        total_rows,
+    }
+}
+
 /// Counts the relation's rows and measures each column's null fraction.
 pub(super) fn compute_stats(
     conn: &Connection,
@@ -66,10 +98,9 @@ pub(super) fn compute_stats(
         .enumerate()
         .filter(|(index, meta)| {
             source.is_none_or(|stats| {
-                stats
-                    .columns
-                    .get(*index)
-                    .is_none_or(|column| column.name != meta.name || column.null_fraction != 0.0)
+                stats.columns.get(*index).is_none_or(|column| {
+                    column.name != meta.name || column.null_fraction != Some(0.0)
+                })
             })
         })
         .collect();
@@ -112,7 +143,7 @@ fn summaries(columns: &[ColumnMeta], null_fractions: Vec<f64>) -> Vec<ColumnSumm
             type_name: meta.type_name.clone(),
             numeric: is_numeric(&meta.type_name),
             profile_kind: profile_kind(&meta.type_name),
-            null_fraction,
+            null_fraction: Some(null_fraction),
         })
         .collect()
 }
@@ -141,3 +172,6 @@ pub(super) fn fetch_page(
     let batches = arrow.collect();
     Ok(Fetched { schema, batches })
 }
+
+#[cfg(test)]
+mod tests;

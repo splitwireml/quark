@@ -104,7 +104,7 @@ impl Source {
 
 pub(super) struct Sources {
     pub(super) state: AppState,
-    app: Router,
+    pub(super) app: Router,
     pub(super) narrow: Source,
     pub(super) wide: Source,
 }

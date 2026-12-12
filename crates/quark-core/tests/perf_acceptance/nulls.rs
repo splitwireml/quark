@@ -5,7 +5,7 @@
 // page may take at most 1.5x the 8-column one.
 // clippy.toml allows unwrap only inside `#[test]` fns; the helpers below are test code too.
 
-use super::dedupe::{PAGE_CAP_MS, Source, above, add_widths, deduped, timed_sql_page};
+use super::dedupe::{PAGE_CAP_MS, Source, above, add_widths, deduped, sources, timed_sql_page};
 use super::spl22_baseline::null_sources;
 use super::*;
 
@@ -45,6 +45,58 @@ fn null_fixture_fetch_costs_the_same_at_8_and_52_columns() {
         "NULL fixture, dedupe on grp: first page",
         pages,
         PAGE_CAP_MS,
+    );
+    table.finish_widths(&widths);
+}
+
+/// Times the null-fraction follow-up for the page `body` asks for: `POST /sql/null-fractions`.
+fn timed_follow_up(runtime: &tokio::runtime::Runtime, source: &Source, body: Value) -> Duration {
+    let mut body = body;
+    body["sql"] = source.view_sql.clone().into();
+    let uri = format!("/api/nodes/{}/sql/null-fractions", source.view_node);
+    runtime.block_on(timed(
+        &sources().app,
+        "POST",
+        &uri,
+        Some(body),
+        "application/json",
+    ))
+}
+
+// SPL-22 T4 (plan 3b): deduped on `sku` the page keeps ~2M rows, so its fractions are deferred and
+// the page is count plus fetch; on `grp` it keeps 51 and stays inline. Measured at HEAD 1fd2d12
+// before T4: `sku` 112-132 -> 258-269 ms (2.0-2.3x), `grp` 76 -> 102 ms (1.34x). The follow-up's
+// time is recorded, not capped: it still grows with width (plan section 4).
+#[test]
+fn deduped_view_with_nulls_costs_the_same_at_8_and_52_columns() {
+    let Some(widths) = widths() else { return };
+    let _serial = SERIAL.blocking_lock();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut table = Table::default();
+    for key in ["sku", "grp"] {
+        let pages = interleaved_nulls(|source| {
+            timed_sql_page(
+                &runtime,
+                &source.view_node,
+                &source.view_sql,
+                deduped(key, "price", above(0)),
+            )
+        });
+        let step = format!("NULL fixture, dedupe on {key}: first page");
+        add_widths(&mut table, &step, pages, PAGE_CAP_MS);
+    }
+    let (narrow, wide) = interleaved_nulls(|source| {
+        timed_follow_up(&runtime, source, deduped("sku", "price", above(0)))
+    });
+    table.add(
+        "NULL fixture, dedupe on sku: follow-up, 8 columns",
+        narrow,
+        None,
+    );
+    table.add(
+        "NULL fixture, dedupe on sku: follow-up, 52 columns",
+        wide,
+        None,
     );
     table.finish_widths(&widths);
 }

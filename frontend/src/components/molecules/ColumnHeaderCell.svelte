@@ -51,7 +51,7 @@
 
   let width = $derived(Math.max(160, Math.min(360, column.name.length * 9 + 104)));
   let hideable = $derived(canHide && !protectedColumn);
-  let nullPercent = $derived(Math.round(column.null_fraction * 100));
+  let nullPercent = $derived(column.null_fraction === null ? null : Math.round(column.null_fraction * 100));
   let draggable = $derived(canReorder && !renaming);
   // The whole header is the drag handle, so the press has to read on the header itself.
   let pressed = $state(false);
@@ -142,7 +142,7 @@
         type="button"
         class="profile"
         aria-label={`Profile column ${column.name}`}
-        data-tip={nullPercent ? `Profile · ${nullPercent}% null` : 'Profile'}
+        data-tip={nullPercent === null ? 'Profile · null fraction pending' : nullPercent ? `Profile · ${nullPercent}% null` : 'Profile'}
         data-tip-align="start"
         onclick={(event) => onprofile(event.currentTarget as HTMLButtonElement)}
       >
