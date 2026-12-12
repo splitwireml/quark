@@ -12,7 +12,7 @@ use crate::runtime::cache::workbook::sheet_names;
 use crate::runtime::engine::Engine;
 use crate::runtime::files::remove_with_retry;
 use crate::runtime::joins::JoinSlots;
-use crate::runtime::mount::import_job;
+use crate::runtime::mount::{import_job, workbook};
 use crate::runtime::registry::{
     DEFAULT_PROJECT_ID, ProjectRecord, RawRecord, SourceRecord, save_projects,
 };
@@ -82,8 +82,10 @@ impl Catalog {
     pub(crate) fn uses_cache(&self, key: &ColumnarKey) -> bool {
         self.sources
             .iter()
-            .filter_map(import_job)
-            .any(|job| job.key == *key)
+            .filter_map(|source| {
+                workbook::cache_key(source).or_else(|| import_job(source).map(|job| job.key))
+            })
+            .any(|current| current == *key)
     }
 }
 

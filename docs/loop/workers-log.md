@@ -162,3 +162,6 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t6-review | SPL-24 T6 | review | opus-high | briefs/spl24-t6-review.md | ship w/ P2-1 test gap + 4 P3 (L112) |
 | spl24-t6-fix | SPL-24 T6 | review fixes | sol-medium | briefs/spl24-t6-fix.md | done; M3 red in crate + parity |
 | spl24-t6-recheck | SPL-24 T6 | recheck | opus-medium | briefs/spl24-t6-recheck.md | ship |
+| spl24-t7-tests | SPL-24 T7 | red tests | opus-medium | briefs/spl24-t7-tests.md | done; 4 red, delete never finds xlsx cache |
+| spl24-t7-code | SPL-24 T7 | code | sol-medium | briefs/spl24-t7-code.md | done; full suite pass |
+| spl24-t7-review | SPL-24 T7 | review | opus-medium | briefs/spl24-t7-review.md | ship; 3 P3 noted |

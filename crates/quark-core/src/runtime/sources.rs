@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::error::{ApiError, ApiResult};
 use crate::runtime::engine::Engine;
 use crate::runtime::files::{remove_cache_files, remove_with_retry};
-use crate::runtime::mount::import_job;
+use crate::runtime::mount::{import_job, workbook};
 use crate::runtime::registry::{DEFAULT_PROJECT_ID, RawRecord, SourceRecord, save_registry};
 use crate::runtime::state::{AppState, open_failed, registry_not_saved};
 
@@ -83,8 +83,8 @@ impl AppState {
                 catalog.engines.remove(&workspace_id),
             ];
             // Sources over the same file share one cache file: it stays while any of them is left.
-            let cache = import_job(&source)
-                .map(|job| job.key)
+            let cache = workbook::cache_key(&source)
+                .or_else(|| import_job(&source).map(|job| job.key))
                 .filter(|key| !catalog.uses_cache(key));
             (source, engines, cache)
         };

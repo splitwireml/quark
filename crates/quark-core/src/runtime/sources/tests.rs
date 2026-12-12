@@ -5,6 +5,9 @@ use crate::runtime::state::fixtures::*;
 use serde_json::json;
 use std::path::PathBuf;
 
+mod workbook;
+use workbook::{confirm_workbook, sheet_rows, workbook_cache, workbook_file};
+
 #[test]
 fn delete_rules() {
     let root = tempfile::tempdir().unwrap();
@@ -272,25 +275,122 @@ fn register_source_with_same_id_keeps_the_first_publication() {
     );
 }
 
-/// Review P2-c: a workbook that fails the inflation check when its node opens answers 422,
-/// as it does at upload, not the 400 for an unreadable file.
 #[test]
-fn opening_an_oversized_workbook_node_is_422() {
-    use crate::runtime::cache::workbook::fixtures::{ROWS, workbook};
-    use crate::runtime::registry::SourceRecord;
-
+fn deleting_a_workbook_node_removes_its_cache_file() {
     let root = tempfile::tempdir().unwrap();
     let state = started(root.path(), &[], &[]);
-    let book = root.path().join("big.xlsx");
-    let cell = "A".repeat(2 << 20);
-    let rows =
-        format!("{ROWS}<row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>{cell}</t></is></c></row>");
-    std::fs::write(&book, workbook("xl/", &rows, &[])).unwrap();
-    let raw = json!({"id": "w", "name": "W", "kind": "xlsx", "source": book.to_string_lossy()});
-    let source = SourceRecord::from_raw(raw.as_object().unwrap()).unwrap();
+    let book = workbook_file(root.path(), "book");
+    confirm_workbook(&state, "w", &book, &["S1", "S2"], None);
+    let cache = workbook_cache(&state, &book, &["S1", "S2"]);
+    assert!(cache.is_file(), "confirming a workbook builds its cache");
 
+    state.delete_source("default", "w").unwrap();
+
+    assert!(!cache.exists(), "the workbook cache outlived its only node");
+    assert!(cache_files(&state.0.dirs).is_empty());
+    assert!(book.exists(), "only uploads lose their file");
+}
+
+#[test]
+fn workbook_cache_shared_by_two_nodes_goes_with_the_second() {
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[]);
+    let book = workbook_file(root.path(), "book");
+    confirm_workbook(&state, "w1", &book, &["S1"], None);
+    confirm_workbook(&state, "w2", &book, &["S1"], None);
+    let cache = workbook_cache(&state, &book, &["S1"]);
     assert_eq!(
-        failure(state.open_node_engine(&source)),
-        (422, "Workbook is too large to open".to_owned())
+        cache_files(&state.0.dirs),
+        std::slice::from_ref(&cache),
+        "one key, one file"
     );
+
+    state.delete_source("default", "w1").unwrap();
+
+    assert!(
+        cache.is_file(),
+        "the cache went while another node still uses it"
+    );
+    assert_eq!(sheet_rows(&state, "w2", "S1"), 3);
+    state.catalog().engines.remove("w2");
+    assert_eq!(sheet_rows(&state, "w2", "S1"), 3, "reopening the node");
+
+    state.delete_source("default", "w2").unwrap();
+
+    assert!(
+        !cache.exists(),
+        "the cache outlived the last node on its key"
+    );
+}
+
+#[test]
+fn deleting_other_nodes_leaves_workbook_caches_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let csv = entry(root.path(), "c", None);
+    let db_file = root.path().join("d.duckdb");
+    duckdb::Connection::open(&db_file)
+        .unwrap()
+        .execute_batch("CREATE TABLE t AS SELECT 1 AS x")
+        .unwrap();
+    let db = json!({"id": "d", "name": "D", "kind": "duckdb", "source": db_file.to_string_lossy()});
+    let state = started(root.path(), &[csv, db], &[]);
+    let kept_book = workbook_file(root.path(), "kept");
+    let gone_book = workbook_file(root.path(), "gone");
+    confirm_workbook(&state, "kept", &kept_book, &["S1", "S2"], None);
+    confirm_workbook(&state, "other_sheets", &gone_book, &["S2"], None);
+    confirm_workbook(&state, "gone", &gone_book, &["S1"], None);
+    let kept = workbook_cache(&state, &kept_book, &["S1", "S2"]);
+    let other_sheets = workbook_cache(&state, &gone_book, &["S2"]);
+    let gone = workbook_cache(&state, &gone_book, &["S1"]);
+
+    state.delete_source("default", "c").unwrap();
+    state.delete_source("default", "d").unwrap();
+    assert_eq!(
+        cache_files(&state.0.dirs).len(),
+        3,
+        "a CSV or database delete took a workbook cache"
+    );
+
+    state.delete_source("default", "gone").unwrap();
+
+    assert!(!gone.exists(), "the deleted node's cache stayed");
+    assert!(kept.is_file(), "another workbook's cache went");
+    assert!(
+        other_sheets.is_file(),
+        "the same workbook's cache for other sheets went"
+    );
+    assert_eq!(sheet_rows(&state, "kept", "S2"), 1);
+}
+
+/// A workbook node in a project is mounted by the workspace engine, which attaches its cache
+/// file. Deleting the node while a request still holds that engine succeeds; on Unix the file
+/// is unlinked at once and the open handle keeps working until the engine drops. (On Windows
+/// `remove_with_retry` would leave it for eviction, so the file check is Unix-only.)
+#[test]
+fn deleting_a_workbook_node_whose_cache_is_open_elsewhere() {
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[project("p")]);
+    let book = workbook_file(root.path(), "book");
+    confirm_workbook(&state, "w", &book, &["S1"], Some("p"));
+    let cache = workbook_cache(&state, &book, &["S1"]);
+    let views = project_views(&state, "p").unwrap();
+    assert!(!views.is_empty(), "the workspace mounts the workbook");
+    let held = state.engine_for_node("project_p").unwrap();
+
+    state.delete_source("p", "w").unwrap();
+
+    #[cfg(unix)]
+    assert!(!cache.exists(), "the cache outlived its only node");
+    let attached: i64 = held
+        .primary()
+        .conn
+        .query_row(
+            "SELECT count(*) FROM duckdb_databases() WHERE NOT internal",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(attached > 0, "the held engine still answers");
+    drop(held);
+    assert!(state.catalog().sources_of("p").next().is_none());
 }

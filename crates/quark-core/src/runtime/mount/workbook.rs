@@ -40,14 +40,19 @@ fn ready_cache(
     Ok((key, file, sheets))
 }
 
-/// The cache file and its log, which a workspace must allow before it can attach them.
-pub(super) fn allowed_paths(source: &SourceRecord, cache_dir: &Path) -> Vec<String> {
+/// The workbook's cache key, without importing it or opening an engine.
+pub(crate) fn cache_key(source: &SourceRecord) -> Option<ColumnarKey> {
     if !is_workbook(&source.source) {
-        return Vec::new();
+        return None;
     }
     sheets_of(source)
         .ok()
         .and_then(|sheets| workbook_key(&source.source, &sheets).ok())
+}
+
+/// The cache file and its log, which a workspace must allow before it can attach them.
+pub(super) fn allowed_paths(source: &SourceRecord, cache_dir: &Path) -> Vec<String> {
+    cache_key(source)
         .map(|key| database_paths(&key.final_path(cache_dir)).into())
         .unwrap_or_default()
 }
