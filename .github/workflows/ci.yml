@@ -65,7 +65,9 @@ jobs:
           - os: macos-latest
             key: universal-apple-darwin
             args: --target universal-apple-darwin
-            artifacts: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            artifacts: |
+              target/universal-apple-darwin/release/bundle/dmg/*.dmg
+              target/universal-apple-darwin/release/bundle/dmg/*.cdx.json
             app: target/universal-apple-darwin/release/bundle/macos/Quark.app/Contents/MacOS/quark
           - os: windows-latest
             key: windows-latest
@@ -112,6 +114,31 @@ jobs:
           QUARK_SELF_TEST: "1"
           QUARK_DATA_DIR: ${{ runner.temp }}/quark-self-test
         run: ${{ matrix.app }}
+      # SEC-16 (L74): ad-hoc signed, hardened runtime, and no entitlement exceptions.
+      - name: Check signature and entitlements
+        if: runner.os == 'macOS'
+        run: |
+          app=target/universal-apple-darwin/release/bundle/macos/Quark.app
+          codesign --verify --strict --verbose=2 "$app"
+          codesign -dv "$app" 2>&1 | tee "$RUNNER_TEMP/codesign.txt"
+          grep -Eq 'flags=0x[0-9a-f]+\(.*runtime' "$RUNNER_TEMP/codesign.txt"
+          codesign -dv --arch x86_64 "$app" 2>&1 | grep -Eq 'flags=0x[0-9a-f]+\(.*runtime'
+          codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/entitlements.plist"
+          cat "$RUNNER_TEMP/entitlements.plist"
+          .github/scripts/check-entitlements.sh "$RUNNER_TEMP/entitlements.plist"
+      # SBOMs next to the DMG (L74 item 7). cyclonedx-npm, not `npm sbom`: `npm sbom --omit dev` drops svelte.
+      - name: Write SBOMs
+        if: runner.os == 'macOS'
+        run: |
+          cargo install cargo-cyclonedx --version 0.5.10 --locked
+          out=target/universal-apple-darwin/release/bundle/dmg
+          mkdir -p "$out"
+          cargo cyclonedx --manifest-path src-tauri/Cargo.toml --format json --spec-version 1.5 --override-filename quark-rust.cdx
+          mv src-tauri/quark-rust.cdx.json "$out/quark-rust-aarch64.cdx.json"
+          cargo cyclonedx --manifest-path src-tauri/Cargo.toml --format json --spec-version 1.5 --target x86_64-apple-darwin --override-filename quark-rust.cdx
+          mv src-tauri/quark-rust.cdx.json "$out/quark-rust-x86_64.cdx.json"
+          (cd frontend && npx --no-install cyclonedx-npm --omit dev --output-format JSON --output-file "../$out/quark-npm.cdx.json")
+          grep -q '"name": "svelte"' "$out/quark-npm.cdx.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: quark-${{ matrix.key }}

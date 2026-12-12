@@ -95,3 +95,9 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl23-b6b-recheck1 | SPL-23 b6b | recheck | opus-high | briefs/spl23-b6b-recheck1.md | fix: N1b long tag names 3.06 GiB |
 | spl23-b6b-fix2 | SPL-23 b6b | N1b name cap | opus-medium | briefs/spl23-b6b-fix2.md | done; repro 422 at 13.5 MB |
 | spl23-b6b-recheck2 | SPL-23 b6b | recheck | opus-high | briefs/spl23-b6b-recheck2.md | ship; variants within +24 MiB |
+| spl27-tests | SPL-27 packaging | tests first | sonnet-medium | briefs/spl27-tests.md | done; 11 red + 4 guards |
+| spl27-code | SPL-27 | code | opus-high | briefs/spl27-code.md | done; 11 green; debug bundle self-test exit 0 under hardened runtime |
+| spl27-review | SPL-27 | review | opus-high | briefs/spl27-review.md | ship; 6 P2 + 2 nits to fix (L75) |
+| spl27-fix1 | SPL-27 | P2s + nits | sonnet-medium | briefs/spl27-fix1.md | done; 79 pytest |
+| spl27-recheck1 | SPL-27 | recheck | opus-high | briefs/spl27-recheck1.md | ship; 2 nits |
+| spl27-fix2 | SPL-27 | fail-closed script | haiku-high | briefs/spl27-fix2.md | done; 80 pytest |
