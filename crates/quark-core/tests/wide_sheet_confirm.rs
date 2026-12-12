@@ -1,8 +1,11 @@
-//! A one-row sparse sheet 4,096 columns wide confirms (SPL-24 T5, plan R7, L105 Q6).
-// Values sit in A1 and in the last column. Today `measure` binds 64-column batches, whose binding
-// cost grows with the square of the batch; this runs in CI as the width's correctness check, and
-// `perf_acceptance/workbook_measure.rs` holds its timing cap.
+//! One-row sparse sheets at the width limit (SPL-24 T5 and T8, plan R7, ledger L105 Q2 and Q6).
+// Values sit in A1 and in the last column. `measure` binds 16-column batches, so 4,096 columns
+// confirm; one more is refused with a 422 before staging. These run in CI as the width's
+// correctness checks, and `perf_acceptance/workbook_measure.rs` holds the timing cap of 4,096.
 #![allow(clippy::unwrap_used)]
+
+use std::path::Path;
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::{Request, header};
@@ -11,22 +14,22 @@ use quark_core::features::sources::uploads::register_upload;
 use quark_core::runtime::AppState;
 use quark_core::runtime::dirs::Dirs;
 use rust_xlsxwriter::Workbook;
-use serde_json::json;
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
-#[tokio::test(flavor = "multi_thread")]
-async fn sparse_sheet_of_4096_columns_confirms() {
-    let root = tempfile::tempdir().unwrap();
-    let workbook = root.path().join("wide.xlsx");
+/// Uploads a one-row sheet `columns` wide under `root` and confirms it: the status, the body and
+/// how long the confirm took.
+async fn confirm_sheet_of(root: &Path, columns: u16) -> (u16, String, Duration) {
+    let workbook = root.join("wide.xlsx");
     let mut book = Workbook::new();
     let sheet = book.add_worksheet();
     sheet.set_name("Wide").unwrap();
     sheet.write_string(0, 0, "first").unwrap();
-    sheet.write_string(0, 4095, "last").unwrap();
+    sheet.write_string(0, columns - 1, "last").unwrap();
     book.save(&workbook).unwrap();
     let state = AppState::load(Dirs {
-        data: root.path().join("data"),
-        cache: root.path().join("cache"),
+        data: root.join("data"),
+        cache: root.join("cache"),
     })
     .unwrap();
     let staged = register_upload(&state, None, "wide", "wide.xlsx", &workbook).unwrap();
@@ -38,9 +41,65 @@ async fn sparse_sheet_of_4096_columns_confirms() {
         .body(Body::from(json!({"sheets": ["Wide"]}).to_string()))
         .unwrap();
 
+    let started = Instant::now();
     let response = quark_core::router(state).oneshot(request).await.unwrap();
+    let elapsed = started.elapsed();
 
-    let status = response.status();
+    let status = response.status().as_u16();
     let bytes = response.into_body().collect().await.unwrap().to_bytes();
-    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&bytes));
+    (
+        status,
+        String::from_utf8_lossy(&bytes).into_owned(),
+        elapsed,
+    )
+}
+
+/// Every file under `dir`, or none when it doesn't exist.
+fn files_under(dir: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .flat_map(|entry| {
+            let path = entry.path();
+            if path.is_dir() {
+                files_under(&path)
+            } else {
+                vec![path.display().to_string()]
+            }
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn sparse_sheet_of_4096_columns_confirms() {
+    let root = tempfile::tempdir().unwrap();
+
+    let (status, body, _) = confirm_sheet_of(root.path(), 4_096).await;
+
+    assert_eq!(status, 200, "{body}");
+}
+
+/// SPL-24 T8: one column past the limit is a 422 that names it, refused before staging: fast,
+/// and with no workbook cache written.
+#[tokio::test(flavor = "multi_thread")]
+async fn sparse_sheet_of_4097_columns_is_refused_before_staging() {
+    let root = tempfile::tempdir().unwrap();
+
+    let (status, body, elapsed) = confirm_sheet_of(root.path(), 4_097).await;
+
+    assert_eq!(status, 422, "{body}");
+    let detail = serde_json::from_str::<Value>(&body).unwrap()["detail"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(detail.contains("4,096"), "{detail}");
+    assert!(detail.contains("column"), "{detail}");
+    assert!(
+        elapsed < Duration::from_secs(3),
+        "refused after {elapsed:?}, so the sheet was staged first"
+    );
+    let cache = files_under(&root.path().join("cache").join("columnar"));
+    assert!(cache.is_empty(), "a workbook cache was left: {cache:?}");
 }

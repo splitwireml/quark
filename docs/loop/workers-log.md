@@ -165,3 +165,6 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t7-tests | SPL-24 T7 | red tests | opus-medium | briefs/spl24-t7-tests.md | done; 4 red, delete never finds xlsx cache |
 | spl24-t7-code | SPL-24 T7 | code | sol-medium | briefs/spl24-t7-code.md | done; full suite pass |
 | spl24-t7-review | SPL-24 T7 | review | opus-medium | briefs/spl24-t7-review.md | ship; 3 P3 noted |
+| spl24-t8-tests | SPL-24 T8 | red tests | opus-medium | briefs/spl24-t8-tests.md | done; 3 red, width cap 16,384 today |
+| spl24-t8-code | SPL-24 T8 | code | sol-medium | briefs/spl24-t8-code.md | done; serial suite pass, 2 timing flakes noted (L116) |
+| spl24-t8-review | SPL-24 T8 | review | opus-medium | briefs/spl24-t8-review.md | ship; 3 P3 deferred |
