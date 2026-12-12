@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatCount } from '../../lib/format';
   import { onDestroy } from 'svelte';
   import { clampAbsoluteRow, thumbGeometry } from '../../lib/row-scrollbar';
 
@@ -56,7 +57,7 @@
   const maxFirst = $derived(Math.max(0, totalRows - visibleRows));
   const firstLabel = $derived(Math.floor(Math.min(Math.max(shownFirst, 0), Math.max(0, totalRows - 1))) + 1);
   const lastLabel = $derived(Math.min(totalRows, Math.ceil(shownFirst + visibleRows)));
-  const valueText = $derived(`Rows ${firstLabel.toLocaleString()} to ${lastLabel.toLocaleString()} of ${totalLabel}`);
+  const valueText = $derived(`Rows ${formatCount(firstLabel)} to ${formatCount(lastLabel)} of ${totalLabel}`);
 
   function trackRect(): DOMRect | null { return track?.getBoundingClientRect() ?? null; }
 
@@ -169,7 +170,7 @@
     ></div>
     {#if dragFirst !== null}
       <div class="thumb-tip" style:top={`${geometry.thumbTop}px`}>
-        Row {(Math.round(dragFirst) + 1).toLocaleString()} of {totalLabel}
+        Row {formatCount(Math.round(dragFirst) + 1)} of {totalLabel}
       </div>
     {/if}
   </div>

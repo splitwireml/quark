@@ -7,13 +7,14 @@
     size?: 'sm' | 'md';
     mono?: boolean;
     trailing?: Snippet;
+    trailingOverlay?: boolean;
     [key: string]: unknown;
   };
 
-  let { value = $bindable(), glyph, size = 'sm', mono = false, trailing, ...rest }: Props = $props();
+  let { value = $bindable(), glyph, size = 'sm', mono = false, trailing, trailingOverlay = false, ...rest }: Props = $props();
 </script>
 
-<span class="field {size}" class:mono>
+<span class="field {size}" class:mono class:overlay={trailingOverlay}>
   {#if glyph}<span class="glyph" aria-hidden="true">{glyph}</span>{/if}
   <input bind:value {...rest} />
   {#if trailing}<span class="trailing">{@render trailing()}</span>{/if}
@@ -35,6 +36,9 @@
   .glyph { color: var(--glyph); font-size: 11px; flex: none; }
   .md .glyph { font-size: 12.5px; }
   .trailing { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-right: -4px; }
+  .field.overlay { position: relative; padding: 0; }
+  .overlay input { width: var(--input-width, 240px); height: 100%; padding: 0 var(--trailing-space, 100px) 0 10px; box-sizing: border-box; }
+  .overlay .trailing { position: absolute; right: 10px; margin: 0; pointer-events: none; }
   input {
     flex: 1;
     min-width: 0;

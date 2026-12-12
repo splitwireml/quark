@@ -81,7 +81,7 @@
         {/each}
       </div>
       <div class="page-row">
-        <span>{categoryValues.length.toLocaleString()} / {count(categoryTotal)}</span>
+        <span>{count(categoryValues.length)} / {count(categoryTotal)}</span>
         {#if categoryHasMore}<button type="button" onclick={onLoadMore} disabled={categoriesLoading}>{categoriesLoading ? 'Loading…' : 'Load more'}</button>{/if}
       </div>
     {/if}
