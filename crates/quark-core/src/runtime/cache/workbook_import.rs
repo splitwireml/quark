@@ -12,6 +12,7 @@ use super::columnar_files::remove_partial;
 use super::columnar_key::ColumnarKey;
 use super::workbook::{CELL_TEXT, Declared, stage_sheet};
 use crate::runtime::dirs::{Dirs, configure_spill, duckdb_config};
+use crate::runtime::files::seal;
 use crate::runtime::mount::engine_version;
 use crate::shared::sql::quote_ident;
 
@@ -60,6 +61,11 @@ pub fn import_workbook(path: &Path, sheets: &[String], cache_dir: &Path) -> Resu
     if let Err(error) = build(path, sheets, cache_dir, &partial, CELL_TEXT) {
         remove_partial(&partial);
         return Err(error);
+    }
+    // Sealed before it is published, so no engine ever sees it writable (ledger L120).
+    if let Err(error) = seal(&partial) {
+        remove_partial(&partial);
+        return Err(error).context("could not seal the workbook cache");
     }
     fs::rename(&partial, &file).context("could not publish the workbook cache")?;
     Ok(file)

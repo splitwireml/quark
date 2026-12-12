@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use duckdb::Connection;
 
 use super::datasets::sheet_datasets;
-use super::{ViewInfo, attach_alias, database_paths, mount_dataset};
+use super::{ViewInfo, attach_alias, mount_dataset};
 use crate::runtime::cache::columnar_key::ColumnarKey;
 use crate::runtime::cache::workbook::sheet_names;
 use crate::runtime::cache::workbook_import::{import_workbook, workbook_key};
@@ -50,13 +50,6 @@ pub(crate) fn cache_key(source: &SourceRecord) -> Option<ColumnarKey> {
         .and_then(|sheets| workbook_key(&source.source, &sheets).ok())
 }
 
-/// The cache file and its log, which a workspace must allow before it can attach them.
-pub(super) fn allowed_paths(source: &SourceRecord, cache_dir: &Path) -> Vec<String> {
-    cache_key(source)
-        .map(|key| database_paths(&key.final_path(cache_dir)).into())
-        .unwrap_or_default()
-}
-
 /// Opens a workbook node: every sheet copied from the cache into a table of its own, with the
 /// engine's own spill folder.
 pub(crate) fn open_node(
@@ -66,7 +59,7 @@ pub(crate) fn open_node(
     let (key, file, sheets) = ready_cache(source, &dirs.cache)?;
     let conn = Connection::open_in_memory_with_flags(duckdb_config()?)?;
     let spill = configure_engine_spill(&conn, dirs)?;
-    let alias = attach_alias(&conn, &key, &file)?;
+    let alias = attach_alias(&conn, &key, &file, spill.path())?;
     for sheet in &sheets {
         let table = quote_ident(sheet);
         conn.execute_batch(&format!(
@@ -79,16 +72,17 @@ pub(crate) fn open_node(
     Ok((conn, spill))
 }
 
-/// Attaches the workbook's typed cache and returns the quoted origin of `sheet` in it, with the
-/// cache file a workspace must also allow along with its log.
+/// Attaches the workbook's typed cache through a link in `spill` and returns the quoted origin
+/// of `sheet` in it, with the cache file.
 pub(crate) fn attach_sheet(
     conn: &Connection,
     source: &SourceRecord,
     sheet: &str,
     cache_dir: &Path,
+    spill: &Path,
 ) -> anyhow::Result<(String, PathBuf)> {
     let (key, file, _) = ready_cache(source, cache_dir)?;
-    let alias = attach_alias(conn, &key, &file)?;
+    let alias = attach_alias(conn, &key, &file, spill)?;
     Ok((format!("{alias}.main.{}", quote_ident(sheet)), file))
 }
 
@@ -98,9 +92,10 @@ pub(super) fn mount(
     project: &ProjectRecord,
     source: &SourceRecord,
     cache_dir: &Path,
+    spill: &Path,
 ) -> anyhow::Result<Vec<ViewInfo>> {
     let (key, file, sheets) = ready_cache(source, cache_dir)?;
-    let alias = attach_alias(conn, &key, &file)?;
+    let alias = attach_alias(conn, &key, &file, spill)?;
     sheet_datasets(&sheets)
         .iter()
         .map(|item| {

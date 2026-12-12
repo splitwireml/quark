@@ -8,7 +8,6 @@ use crate::runtime::state::AppState;
 use crate::runtime::state::fixtures::*;
 use serde_json::json;
 use std::fs;
-use std::path::Path;
 use std::sync::mpsc;
 use std::sync::{Arc, Barrier};
 use std::thread;
@@ -131,20 +130,6 @@ fn views_switch_to_cache_with_identical_rows() {
     assert_eq!(cached_rows, live_rows);
     assert!(definition.contains("cache_"), "{definition}");
     state.shutdown();
-}
-
-/// Rewinds a file's mtime the way `ColumnarKey::touch` writes it, so a file DuckDB holds open
-/// stays reachable on Windows.
-fn set_modified_time(path: &Path, time: SystemTime) {
-    let mut options = fs::File::options();
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::OpenOptionsExt;
-        options.access_mode(0x0100); // FILE_WRITE_ATTRIBUTES
-    }
-    #[cfg(not(windows))]
-    options.write(true);
-    options.open(path).unwrap().set_modified(time).unwrap();
 }
 
 #[test]

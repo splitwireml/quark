@@ -75,6 +75,12 @@ pub fn configure_spill(conn: &Connection, dirs: &Dirs) -> Result<(), EngineError
 #[derive(Debug)]
 pub(crate) struct EngineSpill(PathBuf);
 
+impl EngineSpill {
+    pub(crate) fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
 impl Drop for EngineSpill {
     fn drop(&mut self) {
         if let Err(error) = fs::remove_dir_all(&self.0)

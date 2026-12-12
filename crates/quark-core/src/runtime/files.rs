@@ -20,9 +20,24 @@ pub(crate) fn remove_cache_files(key: &ColumnarKey, cache_dir: &Path) {
     }
 }
 
+/// Makes a cache file read-only on disk (SEC-5, ledger L120). Engines attach it through hard
+/// links (`mount/attach.rs`) that share this mode, and DuckDB keeps an attached path allowed even
+/// after DETACH; the OS refuses a read-write reopen, as it refuses any write. On Windows this is
+/// the read-only attribute. ponytail: a process running as root ignores the mode; the app never does.
+pub(crate) fn seal(path: &Path) -> io::Result<()> {
+    let mut permissions = fs::metadata(path)?.permissions();
+    if !permissions.readonly() {
+        permissions.set_readonly(true);
+        fs::set_permissions(path, permissions)?;
+    }
+    Ok(())
+}
+
 /// Deletes a file, retrying once after 100 ms because Windows may still hold it.
 /// An upload that stays behind is an orphan the next startup deletes; a cache file is evicted.
 pub(crate) fn remove_with_retry(path: &Path) {
+    // std ≥1.86 deletes read-only files on Windows too (rust-lang/rust#134679), so a sealed
+    // cache needs no unseal first.
     let remove = || match fs::remove_file(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),

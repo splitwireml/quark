@@ -1,7 +1,7 @@
 //! Cross-source join workspaces: engines that mount two sources side by side, and the few that stay open.
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::Arc;
 
@@ -80,7 +80,7 @@ impl AppState {
         let mut allowed = Vec::new();
         let mut files = Vec::new();
         for (schema, (source, item)) in [("left_source", left), ("right_source", right)] {
-            let mounted = mount_side(&conn, schema, source, item, dirs)?;
+            let mounted = mount_side(&conn, schema, source, item, dirs, spill.path())?;
             allowed.extend(mounted.allowed);
             files.extend(mounted.files);
         }
@@ -115,6 +115,7 @@ fn mount_side(
     source: &SourceRecord,
     item: &DatasetInfo,
     dirs: &Dirs,
+    spill: &Path,
 ) -> ApiResult<Mounted> {
     let path = source.source.to_string_lossy();
     let mut mounted = Mounted {
@@ -138,16 +139,14 @@ fn mount_side(
             quote_ident(&item.name)
         )
     } else if is_workbook(&source.source) {
-        let (origin, file) = attach_sheet(conn, source, &item.name, &dirs.cache)
+        let (origin, file) = attach_sheet(conn, source, &item.name, &dirs.cache, spill)
             .context("could not read workbook cache")
             .map_err(invalid_value)?;
-        mounted.allowed.extend(database_paths(&file));
         mounted.files.push(file);
         origin
     } else if let Some(job) = import_job(source).filter(|job| job.key.is_ready(&dirs.cache)) {
         let file = job.key.final_path(&dirs.cache);
-        mounted.allowed.extend(database_paths(&file));
-        let origin = attach_cache(conn, &job.key, &file)
+        let origin = attach_cache(conn, &job.key, &file, spill)
             .context("could not read cache")
             .map_err(invalid_value)?;
         mounted.files.push(file);

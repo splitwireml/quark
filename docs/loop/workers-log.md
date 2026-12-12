@@ -170,3 +170,9 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t8-review | SPL-24 T8 | review | opus-medium | briefs/spl24-t8-review.md | ship; 3 P3 deferred |
 | spl24-t9-tests | SPL-24 T9 | tests + measure | opus-medium | briefs/spl24-t9-tests.md | done; all green, covered by T1+T2 |
 | spl24-t9-review | SPL-24 T9 | review | opus-medium | briefs/spl24-t9-review.md | ship; both mutants red |
+| spl24-t10-tests | SPL-24 T10 | red tests | opus-medium | briefs/spl24-t10-tests.md | done; 2 red + pins; FOUND pre-existing SEC-5 breach (L120) |
+| spl24-t10a-tests | SPL-24 T10a | red tests | opus-medium | briefs/spl24-t10a-tests.md | done; 4 red (flat node, workspaces, join), 2 legit-writer pins |
+| spl24-t10a-code | SPL-24 T10a | code | opus-high | briefs/spl24-t10a-code.md | done; seal (read-only) + per-engine hard link; 4 red green; 1 assertion changed (allow list), needs ruling |
+| spl24-t10a-review | SPL-24 T10a | security review | opus-max | briefs/spl24-t10a-review.md | fix; seal holds; P1-1 Windows test, P2-1/2 pins; PRE-1/2 found (L123) |
+| spl24-t10a-fix | SPL-24 T10a | review fixes | opus-high | briefs/spl24-t10a-fix.md | done; both mutants red |
+| spl24-t10a-recheck | SPL-24 T10a | security recheck | opus-high | briefs/spl24-t10a-recheck.md | ship; R-1 P3 to T10b |

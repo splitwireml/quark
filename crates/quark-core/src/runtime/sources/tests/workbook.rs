@@ -1,4 +1,4 @@
-//! Workbook fixtures and oversized-node validation for source lifecycle tests.
+//! Workbook fixtures, oversized-node validation and workbook cache deletes for source lifecycle tests.
 
 use super::*;
 
@@ -92,4 +92,163 @@ pub(super) fn sheet_rows(state: &crate::runtime::AppState, node_id: &str, sheet:
             |row| row.get(0),
         )
         .unwrap()
+}
+
+#[test]
+fn deleting_a_workbook_node_removes_its_cache_file() {
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[]);
+    let book = workbook_file(root.path(), "book");
+    confirm_workbook(&state, "w", &book, &["S1", "S2"], None);
+    let cache = workbook_cache(&state, &book, &["S1", "S2"]);
+    assert!(cache.is_file(), "confirming a workbook builds its cache");
+
+    state.delete_source("default", "w").unwrap();
+
+    assert!(!cache.exists(), "the workbook cache outlived its only node");
+    assert!(cache_files(&state.0.dirs).is_empty());
+    assert!(book.exists(), "only uploads lose their file");
+}
+
+#[test]
+fn workbook_cache_shared_by_two_nodes_goes_with_the_second() {
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[]);
+    let book = workbook_file(root.path(), "book");
+    confirm_workbook(&state, "w1", &book, &["S1"], None);
+    confirm_workbook(&state, "w2", &book, &["S1"], None);
+    let cache = workbook_cache(&state, &book, &["S1"]);
+    assert_eq!(
+        cache_files(&state.0.dirs),
+        std::slice::from_ref(&cache),
+        "one key, one file"
+    );
+
+    state.delete_source("default", "w1").unwrap();
+
+    assert!(
+        cache.is_file(),
+        "the cache went while another node still uses it"
+    );
+    assert_eq!(sheet_rows(&state, "w2", "S1"), 3);
+    state.catalog().engines.remove("w2");
+    assert_eq!(sheet_rows(&state, "w2", "S1"), 3, "reopening the node");
+
+    state.delete_source("default", "w2").unwrap();
+
+    assert!(
+        !cache.exists(),
+        "the cache outlived the last node on its key"
+    );
+}
+
+#[test]
+fn deleting_other_nodes_leaves_workbook_caches_alone() {
+    let root = tempfile::tempdir().unwrap();
+    let csv = entry(root.path(), "c", None);
+    let db_file = root.path().join("d.duckdb");
+    duckdb::Connection::open(&db_file)
+        .unwrap()
+        .execute_batch("CREATE TABLE t AS SELECT 1 AS x")
+        .unwrap();
+    let db = json!({"id": "d", "name": "D", "kind": "duckdb", "source": db_file.to_string_lossy()});
+    let state = started(root.path(), &[csv, db], &[]);
+    let kept_book = workbook_file(root.path(), "kept");
+    let gone_book = workbook_file(root.path(), "gone");
+    confirm_workbook(&state, "kept", &kept_book, &["S1", "S2"], None);
+    confirm_workbook(&state, "other_sheets", &gone_book, &["S2"], None);
+    confirm_workbook(&state, "gone", &gone_book, &["S1"], None);
+    let kept = workbook_cache(&state, &kept_book, &["S1", "S2"]);
+    let other_sheets = workbook_cache(&state, &gone_book, &["S2"]);
+    let gone = workbook_cache(&state, &gone_book, &["S1"]);
+
+    state.delete_source("default", "c").unwrap();
+    state.delete_source("default", "d").unwrap();
+    assert_eq!(
+        cache_files(&state.0.dirs).len(),
+        3,
+        "a CSV or database delete took a workbook cache"
+    );
+
+    state.delete_source("default", "gone").unwrap();
+
+    assert!(!gone.exists(), "the deleted node's cache stayed");
+    assert!(kept.is_file(), "another workbook's cache went");
+    assert!(
+        other_sheets.is_file(),
+        "the same workbook's cache for other sheets went"
+    );
+    assert_eq!(sheet_rows(&state, "kept", "S2"), 1);
+}
+
+/// A workbook node in a project is mounted by the workspace engine, which attaches its cache
+/// file. Deleting the node while a request still holds that engine succeeds; on Unix the file
+/// is unlinked at once and the open handle keeps working until the engine drops. (On Windows
+/// `remove_with_retry` would leave it for eviction, so the file check is Unix-only.)
+#[test]
+fn deleting_a_workbook_node_whose_cache_is_open_elsewhere() {
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[project("p")]);
+    let book = workbook_file(root.path(), "book");
+    confirm_workbook(&state, "w", &book, &["S1"], Some("p"));
+    let cache = workbook_cache(&state, &book, &["S1"]);
+    let views = project_views(&state, "p").unwrap();
+    assert!(!views.is_empty(), "the workspace mounts the workbook");
+    let held = state.engine_for_node("project_p").unwrap();
+
+    state.delete_source("p", "w").unwrap();
+
+    #[cfg(unix)]
+    assert!(!cache.exists(), "the cache outlived its only node");
+    let attached: i64 = held
+        .primary()
+        .conn
+        .query_row(
+            "SELECT count(*) FROM duckdb_databases() WHERE NOT internal",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(attached > 0, "the held engine still answers");
+    drop(held);
+    assert!(state.catalog().sources_of("p").next().is_none());
+}
+
+/// SPL-24 T10: a default-project workbook node reads its cache attached READ_ONLY, so deleting
+/// the node while a request still holds its engine must work as T7's does for a workspace: on
+/// Unix the file is unlinked at once, the held engine keeps reading until it drops, and a new
+/// node over the same workbook imports a fresh cache at the same path.
+#[test]
+fn deleting_a_workbook_node_while_its_own_engine_holds_the_cache() {
+    let root = tempfile::tempdir().unwrap();
+    let state = started(root.path(), &[], &[]);
+    let book = workbook_file(root.path(), "book");
+    confirm_workbook(&state, "w", &book, &["S1"], None);
+    let cache = workbook_cache(&state, &book, &["S1"]);
+    assert!(cache.is_file());
+    let held = state.engine_for_node("w").unwrap();
+
+    state.delete_source("default", "w").unwrap();
+
+    #[cfg(unix)]
+    assert!(!cache.exists(), "the cache outlived its only node");
+    let rows: i64 = held
+        .primary()
+        .conn
+        .query_row("SELECT count(*) FROM main.\"S1\"", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(rows, 3, "the held engine still answers");
+    assert!(state.catalog().sources_of("default").next().is_none());
+
+    confirm_workbook(&state, "again", &book, &["S1"], None);
+    assert!(cache.is_file(), "the new node imported a fresh cache");
+    assert_eq!(sheet_rows(&state, "again", "S1"), 3);
+    drop(held);
+    assert_eq!(
+        sheet_rows(&state, "again", "S1"),
+        3,
+        "the old engine's drop"
+    );
+    state.catalog().engines.remove("again");
+    assert_eq!(sheet_rows(&state, "again", "S1"), 3, "reopening the node");
 }

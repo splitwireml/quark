@@ -185,6 +185,8 @@ That's about 3.2 bytes of memory per inflated byte, about 3,100 times the file's
 
 **Test that fails today.** In `runtime/engine/tests.rs`, put two CSV files in one folder and open a node on the first. `SELECT * FROM read_text('<second>')` must fail with a Permission Error. Today it returns the second file's bytes.
 
+**SPL-24 T10a (ledger L120, L123).** Columnar caches are sealed read-only on publish and at startup, and every engine attaches one through a hard link in its own spill folder, so an allow-listed path can't rewrite a cache another engine reads (`runtime/engine/tests/cache_seal.rs`).
+
 ### SEC-6: P2. DuckDB runs with its configuration unlocked, extension auto-install on and no spill cap
 
 **Where.** The lockdown ends at `enable_external_access = false` (`crates/quark-core/src/runtime/dirs.rs:72-83`). Connections open with DuckDB's default `Config` (`runtime/engine.rs:122,135`, `runtime/mount.rs:106`, `runtime/joins.rs:76`, `features/exports/copy.rs:35`).

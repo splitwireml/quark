@@ -17,7 +17,7 @@ use super::dirs::{
     Dirs, EngineSpill, configure_engine_spill, duckdb_config, lock_down_dirs, lock_down_paths,
 };
 use super::mount::workbook::open_node as workbook_node;
-use super::mount::{ViewInfo, attach_cache, database_paths, import_job, mark_cache_view};
+use super::mount::{ViewInfo, attach_cache, import_job, mark_cache_view};
 use super::pool::{ReaderPool, reader_count};
 use super::registry::SourceRecord;
 use crate::shared::sql::{quote_ident, scan_expression};
@@ -58,7 +58,8 @@ pub struct Engine {
     /// Tickets of the queries running now, with the handle that interrupts each one's reader.
     pub(crate) active: Mutex<HashMap<u64, Arc<InterruptHandle>>>,
     pub(crate) next_ticket: AtomicU64,
-    /// Cache files that were ready when this workspace opened, so its allow-list covers them.
+    /// Cache files that were ready when this workspace opened; each mount attaches a hard link
+    /// to one in the engine's own spill folder (T10a), so the allow-list names none of them.
     pub(crate) caches: HashMap<ColumnarKey, PathBuf>,
     /// The cache folder, where a workspace imports a workbook that has no cache yet.
     pub(crate) cache_dir: PathBuf,
@@ -152,12 +153,12 @@ impl Engine {
                 let spill = configure_engine_spill(&conn, dirs)?;
                 let name = quote_ident(source.dataset_name.as_deref().unwrap_or("data"));
                 // SEC-5: the node may read its own file and cache, never a sibling upload.
-                let mut allowed = vec![path.to_string()];
+                let allowed = [path.to_string()];
                 let origin = match import_job(source).filter(|job| job.key.is_ready(&dirs.cache)) {
                     Some(job) => {
                         let file = job.key.final_path(&dirs.cache);
-                        allowed.extend(database_paths(&file));
-                        attach_cache(&conn, &job.key, &file).context("could not read cache")?
+                        attach_cache(&conn, &job.key, &file, spill.path())
+                            .context("could not read cache")?
                     }
                     None => scan,
                 };
@@ -189,4 +190,4 @@ impl Drop for Engine {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
