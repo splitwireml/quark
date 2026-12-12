@@ -233,3 +233,59 @@ fn sorted_view_with_ties_costs_the_same_at_8_and_52_columns() {
     }
     gates.finish_widths(&widths);
 }
+
+// SPL-24 T1 (plan R1): a sorted, undeduped page reads the cached source stats, so on the no-NULL
+// fixtures its null-fraction query measures no column. Measured before T1 (perf profile, idle):
+// 11.5 -> 111.4 ms on the dataset route, 12.0 -> 109.0 ms on `/sql` (9.7x, 9.1x).
+const SORTED_PAGE_CAP_MS: f64 = 30.0;
+const SORTED_PAGE_RATIO: f64 = 2.0;
+
+/// The first page sorted by `grp`, on the dataset route and on `/sql`, at 8 and 52 columns: each
+/// within `SORTED_PAGE_CAP_MS` and the 52-column page within 2x of the 8-column one.
+fn sorted_pages_by_width() -> Table {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut table = Table::default();
+    for sql_view in [false, true] {
+        let (narrow, wide) = interleaved(|source| {
+            if sql_view {
+                timed_sql_page(&runtime, &source.view_node, &source.view_sql, by_group(1))
+            } else {
+                timed_dataset_page(source, &by_group(1))
+            }
+        });
+        let route = if sql_view { "/sql" } else { "dataset" };
+        let step = format!("{route}, sorted by grp, not deduped: first page");
+        table.add(
+            &format!("{step}, 8 columns"),
+            narrow,
+            Some(SORTED_PAGE_CAP_MS),
+        );
+        table.add(
+            &format!("{step}, 52 columns (30 VARCHAR)"),
+            wide,
+            Some(SORTED_PAGE_CAP_MS),
+        );
+        table.add(
+            &format!("{step}, within 2x"),
+            wide,
+            Some(narrow.as_secs_f64() * 1000.0 * SORTED_PAGE_RATIO),
+        );
+    }
+    table
+}
+
+/// CI (`QUARK_PERF_WIDTH=ratio`, debug): only the 2x ratio; `=all` adds the 30 ms caps.
+#[test]
+fn sorted_page_stats_cost_the_same_at_8_and_52_columns() {
+    let Some(widths) = widths() else { return };
+    let _serial = SERIAL.blocking_lock();
+    sorted_pages_by_width().finish_widths(&widths);
+}
+
+/// The caps and the ratio, idle on the reference Mac in the perf profile (L104, L105).
+#[test]
+#[ignore = "timings depend on the machine; run idle with --ignored in the perf profile"]
+fn sorted_pages_at_52_columns_meet_the_30_ms_cap() {
+    let _serial = SERIAL.blocking_lock();
+    sorted_pages_by_width().finish();
+}

@@ -199,7 +199,7 @@ Each task is one commit with its own red tests. Run the full gate at the baselin
 8. **T8 (R7, Q2): limit sheet width.** With the default answer, a sheet wider than 4,096 columns gets a 422 that names the limit, before staging. Red tests:
    - 4,097 columns gives a 422 in under 1 s.
    - 4,096 columns gives a 200.
-9. **T9 (R1, Q5): defer null fractions on undeduped pages.** Use SPL-22 T4's pending path when the target has more than 100,000 rows, more than 100 rows match, and nullable columns remain after T1. Red tests: SPL-22 T4's, for undeduped requests. Perf: the 52-column NULL-fixture page is at most 30 ms.
+9. **T9 (R1, Q5): defer null fractions on unsorted filtered pages** (L106: T1 already defers sorted undeduped pages). After T2, use SPL-22 T4's pending path when the target has more than 100,000 rows, more than 100 rows match, and nullable columns remain after T1. Red tests: SPL-22 T4's, for undeduped requests. Perf: the 52-column NULL-fixture page is at most 30 ms.
 10. **T10 (R8, N5, Q3): workbook nodes attach their cache read-only.** In `mount/workbook.rs:60-73`, and `lock_down_dirs` admits that one file. A security reviewer rechecks SEC-5 and SEC-6. Red tests:
     - The node's in-memory database holds no tables.
     - The SEC-5 and SEC-6 tests stay green.
@@ -207,6 +207,7 @@ Each task is one commit with its own red tests. Run the full gate at the baselin
     - Perf records the footprint after five confirms.
 
 **Parked:**
+- **One-off source profiles on huge NULL-heavy database tables** (SPL-24 T1 review P3-2): the first sorted request profiles the whole source, even for a selective filter; revisit if large database nodes come into scope.
 - **Windows** (L104: needs the VM).
 - **Item 11 and L94** (§2): at most 6 ms and 1 ms to gain. SPL-22 T3 also depends on the threshold.
 - **The SEC-3 pre-scan** (0.35 s, 19 % of confirm): it guards calamine against crafted input (L44), and folding it into the parse would weaken that guard. Confirm stays at 0.6 of its cap.

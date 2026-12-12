@@ -138,3 +138,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl22-t4b-fix2 | SPL-22 T4b | P1-2 fix | sol-low | briefs/spl22-t4b-fix2.md | done; 4 negatives rejected |
 | spl22-t4b-recheck2 | SPL-22 T4b | recheck 2 | opus-medium | briefs/spl22-t4b-recheck2.md | ship |
 | spl24-analysis | SPL-24 | analysis + plan | opus-max | briefs/spl24-analysis.md | done; all caps pass here, 10 tasks, Q1-Q6 (L105) |
+| spl24-t1-tests | SPL-24 T1 | red tests | opus-medium | briefs/spl24-t1-tests.md | done; 3 red + 1 guard, width guard 9 |
+| spl24-t1-code | SPL-24 T1 | code | sol-high | briefs/spl24-t1-code.md | done; 52-col sorted page 102 -> 7 ms debug |
+| spl24-t1-review | SPL-24 T1 | review | opus-high | briefs/spl24-t1-review.md | fix; 3 P2 + P3, no P1 (L106) |
+| spl24-t1-fix | SPL-24 T1 | review fixes | sol-medium | briefs/spl24-t1-fix.md | done; both mutations red |
+| spl24-t1-recheck | SPL-24 T1 | recheck | opus-medium | briefs/spl24-t1-recheck.md | ship |

@@ -95,6 +95,7 @@ fn pages_from_results_equal_direct_pages() {
     let engine = engine(ROWS);
     let first = sorted_by_id(1, Direction::Asc);
     fetch(&engine, &dataset("t"), &first, Format::Json).unwrap();
+    assert_eq!(count_queries(&engine), 2); // Source profile plus page stats.
     fetch(&engine, &dataset("t"), &first, Format::Json).unwrap();
     wait_until_ready(&engine, &id_key(&engine, "t", "ASC"));
     // Direct reads now see different values, so equal pages must come from the result table.
@@ -109,7 +110,7 @@ fn pages_from_results_equal_direct_pages() {
         let body = fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();
         assert_eq!(without_elapsed(body), expected, "page {page}");
     }
-    assert_eq!(count_queries(&engine), 1);
+    assert_eq!(count_queries(&engine), 2);
 }
 
 #[test]
@@ -226,6 +227,7 @@ fn database_node_builds_result_cache() {
     let engine = Engine::open_node(&record, &dirs).unwrap();
     let request = sorted_by_id(1, Direction::Asc);
     let first = fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();
+    assert_eq!(count_queries(&engine), 2); // Source profile plus page stats.
     fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();
 
     wait_until_ready(&engine, &id_key(&engine, "t", "ASC"));
@@ -233,7 +235,7 @@ fn database_node_builds_result_cache() {
     assert_eq!(result_tables(&engine.primary().conn), 1);
     let third = fetch(&engine, &dataset("t"), &request, Format::Json).unwrap();
     assert_eq!(without_elapsed(third), without_elapsed(first));
-    assert_eq!(count_queries(&engine), 1);
+    assert_eq!(count_queries(&engine), 2);
     let names: Vec<String> = datasets(&engine.primary().conn)
         .unwrap()
         .into_iter()

@@ -7,7 +7,6 @@ use serde_json::Value;
 
 use crate::error::{ApiError, ApiResult};
 use crate::relation::builder::{BuiltQuery, fetch};
-use crate::relation::request::QueryRequest;
 use crate::relation::target::Resolved;
 use crate::runtime::cache::stats::{StatsEntry, stats_key};
 use crate::runtime::engine::Engine;
@@ -18,7 +17,6 @@ pub(super) fn load(
     engine: &Engine,
     conn: &Connection,
     resolved: &Resolved,
-    request: &QueryRequest,
     (relation, params, built): (&str, &[Value], &BuiltQuery),
     key: String,
     allow_pending: bool,
@@ -35,11 +33,7 @@ pub(super) fn load(
     let unprocessable =
         |error: duckdb::Error| ApiError::unprocessable(format!("{}{error}", resolved.error_prefix));
     // Profile the projected source too: replacements can introduce nulls in any column.
-    let source = if let Some(table) = resolved
-        .rowid_table
-        .as_ref()
-        .filter(|_| !request.dedupe_columns.is_empty())
-    {
+    let source = if let Some(table) = resolved.rowid_table.as_ref() {
         let source_key = stats_key(table, &[]);
         let cached = engine.stats().get(&source_key);
         Some(match cached {
