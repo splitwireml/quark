@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatCount, pageInputWidth } from '../../lib/format';
   type Props = {
     page: number;
     pageInput: string;
@@ -16,8 +17,8 @@
   <button onclick={onprev} disabled={page <= 1 || loadingData} aria-label="Previous page">←</button>
   <form onsubmit={onjump}>
     <label for="page-number" class="sr-only">Page</label>
-    <input id="page-number" type="number" min="1" max={Math.max(totalPages, 1)} value={pageInput} oninput={(event) => setPageInput((event.currentTarget as HTMLInputElement).value)} />
-    <span>/ {totalPages.toLocaleString()}</span>
+    <input id="page-number" style:width={pageInputWidth(totalPages)} type="number" min="1" max={Math.max(totalPages, 1)} value={pageInput} oninput={(event) => setPageInput((event.currentTarget as HTMLInputElement).value)} />
+    <span>/ {formatCount(totalPages)}</span>
   </form>
   <button onclick={onnext} disabled={page >= totalPages || loadingData} aria-label="Next page">→</button>
 </div>
@@ -39,6 +40,6 @@
   .pager button { color: var(--muted); padding: 0 2px; }
   .pager button:disabled { opacity: 0.4; }
   form { display: inline-flex; align-items: center; gap: 4px; }
-  input { width: 34px; border: none; background: transparent; text-align: right; color: var(--ink); font: inherit; }
+  input { border: none; background: transparent; text-align: right; color: var(--ink); font: inherit; }
   span { color: var(--faint); }
 </style>

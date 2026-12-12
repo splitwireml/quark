@@ -281,3 +281,105 @@ fn row_key_never_collides_with_a_user_column() {
     let shadow_free = engine.numbered().touch(sql, [key.as_str()]).row_key;
     assert_eq!(shadow_free, format!("{key}_"));
 }
+
+/// SPL-18: the response says how many cells match and which of them it found, as JSON, for the
+/// "N of M" counter. Matches count in the order Next walks them: by row, then by the request's column order.
+#[test]
+fn find_reports_the_match_ordinal_and_total() {
+    let engine = engine();
+    let json = |request: &CellSearch| {
+        let response = engine
+            .read(None, |conn| find_cell(&engine, conn, request))
+            .unwrap()
+            .unwrap();
+        serde_json::to_value(response).unwrap()
+    };
+    // "1" is in id 1 and in both '100% O''Brien' notes: (1, id), (2, note), (7, note).
+    let mut request = search("SELECT * FROM t ORDER BY id", "1", &["id", "note"]);
+    let first = json(&request);
+    assert_eq!(first["total"], 3, "{first}");
+    assert_eq!(
+        (
+            first["match"]["row"].clone(),
+            first["match"]["ordinal"].clone()
+        ),
+        (1.into(), 1.into()),
+        "{first}"
+    );
+    request.after_row = 1;
+    request.after_column = 0;
+    let second = json(&request);
+    assert_eq!(
+        (
+            second["match"]["row"].clone(),
+            second["match"]["ordinal"].clone()
+        ),
+        (2.into(), 2.into()),
+        "{second}"
+    );
+    request.after_row = 2;
+    request.after_column = 1;
+    let third = json(&request);
+    assert_eq!(
+        (
+            third["match"]["row"].clone(),
+            third["match"]["ordinal"].clone()
+        ),
+        (7.into(), 3.into()),
+        "{third}"
+    );
+    request.after_row = 7;
+    let wrapped = json(&request);
+    assert_eq!(
+        wrapped["match"]["ordinal"], 1,
+        "next wraps to the first match: {wrapped}"
+    );
+    request.direction = SearchDirection::Previous;
+    request.after_row = 1;
+    request.after_column = 0;
+    let back = json(&request);
+    assert_eq!(
+        (
+            back["match"]["row"].clone(),
+            back["match"]["ordinal"].clone()
+        ),
+        (7.into(), 3.into()),
+        "previous wraps to the last: {back}"
+    );
+    assert_eq!(back["total"], 3);
+
+    let none = json(&search("SELECT * FROM t", "not present", &["note"]));
+    assert_eq!(none["match"], serde_json::Value::Null);
+    assert_eq!(none["total"], 0, "{none}");
+}
+
+#[test]
+fn find_building_numbers_the_view_once_for_match_and_counts() {
+    let engine = engine();
+    engine
+        .primary()
+        .conn
+        .execute_batch("CREATE SEQUENCE find_evaluations")
+        .unwrap();
+    // Simulate a concurrent creator. A volatile View changes if a second statement numbers it again.
+    let sql = "SELECT i, CASE WHEN nextval('find_evaluations') <= 4 THEN 'needle' ELSE 'changed' END AS note FROM range(4) r(i)";
+    assert_eq!(
+        engine.numbered().touch(sql, ["i", "note"]).state,
+        NumberedState::Create
+    );
+    let response = engine
+        .read(None, |conn| {
+            find_cell(&engine, conn, &search(sql, "needle", &["note"]))
+        })
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        response.total, 4,
+        "count must use the same evaluation as the chosen cell"
+    );
+    let found = response.found.unwrap();
+    assert_eq!((found.row, found.ordinal), (0, 1));
+}
+
+#[path = "tests/timing.rs"]
+mod timing;

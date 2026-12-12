@@ -59,10 +59,12 @@ pub struct FoundCell {
     pub column: String,
     pub column_index: usize,
     pub value: String,
+    pub ordinal: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FindResponse {
+    pub total: i64,
     #[serde(rename = "match")]
     pub found: Option<FoundCell>,
 }

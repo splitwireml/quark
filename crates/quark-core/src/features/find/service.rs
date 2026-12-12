@@ -117,19 +117,26 @@ fn matches_sql(used: &NumberedUse, source: &Source, columns: &[String]) -> Strin
 }
 
 /// Runs the search over `source`: the first match after the cursor in the direction, wrapping around.
-fn search_source(
+pub(super) fn search_source(
     conn: &Connection,
     request: &CellSearch,
     used: &NumberedUse,
     source: &Source,
-) -> ApiResult<Option<FoundCell>> {
+) -> ApiResult<FindResponse> {
     let (comparison, order) = match request.direction {
         SearchDirection::Next => (">", "ASC"),
         SearchDirection::Previous => ("<", "DESC"),
     };
     let query = format!(
-        "{}SELECT r, c, value FROM ({}) ORDER BY CASE WHEN (r, c) {comparison} (?, ?) THEN 0 ELSE 1 END, r {order}, c {order} LIMIT 1",
-        source.prefix,
+        "{}matches AS MATERIALIZED ({}), chosen AS (SELECT r, c, value FROM matches \
+         ORDER BY CASE WHEN (r, c) {comparison} (?, ?) THEN 0 ELSE 1 END, r {order}, c {order} LIMIT 1) \
+         SELECT chosen.*, counts.total, counts.ordinal FROM chosen, LATERAL \
+         (SELECT count(*) AS total, count(*) FILTER (WHERE (r, c) <= (chosen.r, chosen.c)) AS ordinal FROM matches) counts",
+        if source.prefix.is_empty() {
+            "WITH ".to_owned()
+        } else {
+            format!("{}, ", source.prefix.trim_end())
+        },
         matches_sql(used, source, &request.columns)
     );
     let mut params = source.params.clone();
@@ -146,24 +153,31 @@ fn search_source(
                 row.get::<_, i64>(0)?,
                 row.get::<_, i64>(1)?,
                 row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, i64>(4)?,
             ))
         })
         .map_err(cannot_search)?;
-    let found = rows
-        .next()
-        .transpose()
-        .map_err(cannot_search)?
-        .and_then(|(row, index, value)| {
+    let response = rows.next().transpose().map_err(cannot_search)?.and_then(
+        |(row, index, value, total, ordinal)| {
             let column_index = usize::try_from(index).ok()?;
             let column = request.columns.get(column_index)?.clone();
-            Some(FoundCell {
-                row,
-                column,
-                column_index,
-                value,
+            Some(FindResponse {
+                found: Some(FoundCell {
+                    row,
+                    column,
+                    column_index,
+                    value,
+                    ordinal,
+                }),
+                total,
             })
-        });
-    Ok(found)
+        },
+    );
+    Ok(response.unwrap_or(FindResponse {
+        found: None,
+        total: 0,
+    }))
 }
 
 /// Finds the first match after the cursor in the search direction, wrapping to the other end of the View.
@@ -188,9 +202,9 @@ pub fn find_cell(
         .numbered()
         .touch(sql, resolved.columns.iter().map(|meta| meta.name.as_str()));
     let source = source_for(engine, conn, &used, sql)?;
-    let found = search_source(conn, request, &used, &source);
+    let response = search_source(conn, request, &used, &source);
     if let Some(orphan) = &source.orphan {
         prepare_memory(engine, std::slice::from_ref(orphan))?;
     }
-    Ok(FindResponse { found: found? })
+    response
 }

@@ -2,7 +2,7 @@
 <span class="bar" aria-hidden="true"></span>
 
 <style>
-  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; }
+  .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; }
   .bar::after {
     content: ''; position: absolute; inset: 0; width: 40%;
     background: var(--action);

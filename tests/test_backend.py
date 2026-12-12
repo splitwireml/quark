@@ -2423,6 +2423,23 @@ def test_find_cell_searches_whole_view_literal_values_and_wraps(client):
     assert client.post(endpoint, json={**body, "term": ""}).status_code == 422
 
 
+def test_find_cell_reports_cell_ordinals_and_totals(client):
+    node = upload(client, "find_counts.csv", b"a,b\nneedle,needle\nhay,needle\n")
+    endpoint = f"/api/nodes/{node['id']}/sql/find"
+    body = {"sql": "SELECT * FROM find_counts", "term": "needle", "columns": ["b", "a"]}
+    for row, column_index, ordinal in [(0, 0, 1), (0, 1, 2), (1, 0, 3), (0, 0, 1)]:
+        response = client.post(endpoint, json=body)
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert payload["total"] == 3
+        assert (payload["match"]["row"], payload["match"]["column_index"], payload["match"]["ordinal"]) == (row, column_index, ordinal)
+        body.update(after_row=row, after_column=column_index)
+    body.update(direction="previous")
+    assert client.post(endpoint, json=body).json()["match"]["ordinal"] == 3
+    body.update(term="absent")
+    assert client.post(endpoint, json=body).json() == {"match": None, "total": 0}
+
+
 def test_visualize_bar_counts_top_values_and_other_bucket(client, tmp_path):
     db = tmp_path / "viz.duckdb"
     with duckdb.connect(str(db)) as con:

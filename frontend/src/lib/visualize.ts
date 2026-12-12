@@ -259,7 +259,7 @@ export function formatPlotTick(value: number, sample?: string | number | boolean
 export function formatTick(value: number): string {
   if (!Number.isFinite(value)) return '';
   const abs = Math.abs(value);
-  if (abs >= 1000) return new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, notation: abs >= 10000 ? 'compact' : 'standard' }).format(value);
+  if (abs >= 1000) return new Intl.NumberFormat(undefined, { useGrouping: true, maximumFractionDigits: 1, notation: abs >= 10000 ? 'compact' : 'standard' }).format(value);
   if (Number.isInteger(value)) return String(value);
   const digits = abs >= 10 ? 1 : abs >= 1 ? 2 : 3;
   return String(Number(value.toFixed(digits)));

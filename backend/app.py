@@ -1290,14 +1290,16 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
         # ponytail: scans the current View per search; add a search index only if measured latency needs it.
         query = (
             f"WITH numbered AS MATERIALIZED (SELECT row_number() OVER () - 1 AS {quote(row_key)}, * FROM query(?)), "
-            f"matches AS ({matches}) SELECT r, c, value FROM matches "
-            f"ORDER BY CASE WHEN (r, c) {comparison} (?, ?) THEN 0 ELSE 1 END, r {order}, c {order} LIMIT 1"
+            f"matches AS MATERIALIZED ({matches}), chosen AS (SELECT r, c, value FROM matches "
+            f"ORDER BY CASE WHEN (r, c) {comparison} (?, ?) THEN 0 ELSE 1 END, r {order}, c {order} LIMIT 1) "
+            f"SELECT chosen.*, counts.total, counts.ordinal FROM chosen, LATERAL "
+            f"(SELECT count(*) AS total, count(*) FILTER (WHERE (r, c) <= (chosen.r, chosen.c)) AS ordinal FROM matches) counts"
         )
         try:
             match = con.execute(query, [sql, *[request.term] * len(request.columns), request.after_row, request.after_column]).fetchone()
         except duckdb.Error as exc:
             raise HTTPException(422, f"Cannot search this View: {exc}") from exc
-        return {"match": {"row": match[0], "column": request.columns[match[1]], "column_index": match[1], "value": match[2]} if match else None}
+        return {"total": match[3] if match else 0, "match": {"row": match[0], "column": request.columns[match[1]], "column_index": match[1], "value": match[2], "ordinal": match[4]} if match else None}
 
     @api.post("/api/nodes/{node_id}/datasets/{dataset}/query")
     @serialized

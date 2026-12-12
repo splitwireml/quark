@@ -7,6 +7,8 @@
   import { keymap } from '@codemirror/view';
   import * as api from './lib/api';
   import { downloadBlob } from './lib/downloads';
+  import { formatCount } from './lib/format';
+  import { CHART_DRAFTS_STORAGE_KEY, readChartDrafts, restoreChartColumns, type ChartDraft } from './lib/chart-drafts';
   import { buildAggregateSql } from './lib/aggregate-sql';
   import { buildJoinSql } from './lib/join-sql';
   import { buildCellEditSql, buildColumnReplacementSql, buildMutationSql, hasVolatileRowOrder, nextDuplicateColumnName, quoteIdentifier } from './lib/mutation-sql';
@@ -183,6 +185,7 @@
   $effect(() => {
     const key = currentQueryKey();
     if (key !== renderedQueryKey) {
+      resetCellSearch();
       resetBackground();
       renderedQueryKey = key;
     }
@@ -246,6 +249,8 @@
   let visualizeGrain = $state<TimeGrain | null>(null);
   let visualizeFormula = $state<{ expression: string; label: string } | null>(null);
   let visualizeCard = $state<MetricCardStyle>({});
+  let chartDrafts: Record<string, ChartDraft> = {};
+  let restoredFromMissing = false;
   let metricFormulaDialog = $state<HTMLDialogElement | null>(null);
   let metricFormulaTarget = $state.raw<{ expression: string; label: string; apply: MetricFormulaApply } | null>(null);
   let metricFormulaApplying = $state(false);
@@ -315,6 +320,7 @@
   let cellFinderOpen = $state(false);
   let cellSearchTerm = $state('');
   let cellSearchNotice = $state('');
+  let cellSearchCounter = $state('');
   let cellSearching = $state(false);
   let cellMatch: api.CellMatch | null = null;
   let cellSearchKey = '';
@@ -522,7 +528,7 @@
     window.addEventListener('pointerdown', clearCommandSequence);
     return () => { darkQuery?.removeEventListener('change', applyColorScheme); window.removeEventListener('keydown', captureCommands, true); window.removeEventListener('blur', clearCommandSequence); window.removeEventListener('focusin', clearSequenceOnEdit); window.removeEventListener('pointerdown', clearCommandSequence); clearCommandSequence(); cellSearchRequest?.abort(); };
   });
-  function resetCellSearch() { cellSearchRequest?.abort(); cellSearching = false; cellMatch = null; cellSearchNotice = ''; }
+  function resetCellSearch() { cellSearchRequest?.abort(); cellSearching = false; cellMatch = null; cellSearchNotice = ''; cellSearchCounter = ''; }
   async function findCellValue(direction: 'next' | 'previous') {
     if (!result || !cellSearchTerm || cellSearching || !visibleColumns.length) return;
     cellSearchRequest?.abort();
@@ -532,12 +538,13 @@
     cellSearchKey = key;
     cellSearching = true; cellSearchNotice = '';
     try {
-      const { match } = await api.findCell(activeSqlNodeId || selectedNodeId, {
+      const { match, total } = await api.findCell(activeSqlNodeId || selectedNodeId, {
         sql: result.sql, term: cellSearchTerm, columns: visibleColumns.map((column) => column.name),
         after_row: cellMatch?.row ?? -1, after_column: cellMatch?.column_index ?? -1, direction,
       }, controller.signal);
       if (controller.signal.aborted || key !== JSON.stringify([currentQueryKey(), visibleColumns.map((column) => column.name), cellSearchTerm])) return;
       cellMatch = match;
+      cellSearchCounter = match ? `${count(match.ordinal)} of ${count(total)}` : 'No matches';
       if (!match) { cellSearchNotice = 'No matching values in this View.'; return; }
       const desiredPage = Math.floor(match.row / pageSize) + 1;
       if (page !== desiredPage) { page = desiredPage; if (!await loadData()) throw new Error(sqlError || 'Could not load the matching row.'); }
@@ -653,13 +660,14 @@
   let maxBin = $derived(stats && stats.kind !== 'categorical' && stats.histogram.length ? Math.max(...stats.histogram.map((bin) => Number(bin.count)), 1) : 1);
   let querySummary = $derived(result ? queryMode === 'sql' ? `${count(result.total_rows)} SQL result rows, page ${result.page} of ${count(result.total_pages)}.` : `${count(result.total_rows)} rows, page ${result.page} of ${count(result.total_pages)}, ${filters.length} filters, ${sorts.length} sorts, and ${dedupeColumns.length} dedupe keys.` : '');
 
-  onMount(() => { loadVersioning(); loadDashboards(); void loadProjects(); return () => editorView?.destroy(); });
+  onMount(() => { loadVersioning(); loadDashboards(); loadChartDrafts(); void loadProjects(); return () => editorView?.destroy(); });
 
   function message(reason: unknown): string { return reason instanceof Error ? reason.message : 'Something went wrong'; }
   function isOrderedType(type: string): boolean { return /VARCHAR|CHAR|TEXT|DATE|TIME|INT|DECIMAL|NUMERIC|REAL|FLOAT|DOUBLE/i.test(type); }
   function isTextType(type: string): boolean { return /VARCHAR|CHAR|TEXT/i.test(type); }
   function isBooleanType(type: string): boolean { return type.toLowerCase() === 'boolean'; }
   function resetVisualizeDraft() {
+    restoredFromMissing = false;
     visualizeColumns = [];
     visualizeChart = null;
     visualizeMetric = null;
@@ -671,6 +679,8 @@
     visualizeSearch = '';
     visualizeData = null;
     visualizeError = '';
+    visualizeRequestId++;
+    visualizeLoading = false;
     dashboardRequestId++;
     dashboardSelections = [];
     dashboardChartStates = {};
@@ -678,12 +688,14 @@
   }
 
   function setCanvasMode(mode: 'rows' | 'chart' | 'dashboard') {
+    if (mode !== 'rows') restoreVisualizeDraft();
     canvasMode = mode;
     if (mode === 'chart') void loadVisualize();
     if (mode === 'dashboard') void loadDashboardCharts();
   }
 
   function toggleVisualizeColumn(name: string) {
+    restoredFromMissing = false;
     if (visualizeColumns.some((column) => column.name === name)) {
       visualizeColumns = visualizeColumns.filter((column) => column.name !== name);
     } else {
@@ -703,16 +715,19 @@
   }
 
   function selectVisualizeLayout(layout: BarLayout) {
+    restoredFromMissing = false;
     visualizeLayout = layout;
     void loadVisualize();
   }
 
   function selectVisualizeGrain(grain: TimeGrain) {
+    restoredFromMissing = false;
     visualizeGrain = grain;
     void loadVisualize();
   }
 
   function setVisualizeRole(name: string, role: EncodingRole) {
+    restoredFromMissing = false;
     visualizeRoles = { ...visualizeRoles, [name]: role };
     void loadVisualize();
   }
@@ -725,22 +740,27 @@
   }
 
   function selectVisualizeChart(chart: ChartType) {
+    restoredFromMissing = false;
     visualizeChart = chart;
     if (chart !== 'metric') visualizeFormula = null;
     void loadVisualize();
   }
 
   function selectVisualizeMetric(metric: AggregateMetric) {
+    restoredFromMissing = false;
     visualizeMetric = metric;
     void loadVisualize();
   }
 
   function selectVisualizeCard(patch: MetricCardStyle) {
+    restoredFromMissing = false;
     // Presentation only: the card restyles from the response it already has.
     visualizeCard = { ...visualizeCard, ...patch };
+    persistChartDraft();
   }
 
   function clearVisualizeFormula() {
+    restoredFromMissing = false;
     visualizeFormula = null;
     void loadVisualize();
   }
@@ -777,12 +797,14 @@
   }
 
   function selectVisualizeFormula(expression: string, label: string) {
+    restoredFromMissing = false;
     visualizeFormula = { expression, label };
     visualizeChart = 'metric';
     void loadVisualize();
   }
 
   async function loadVisualize() {
+    persistChartDraft();
     const spec = visualizeSpec;
     if (canvasMode !== 'chart') return;
     if (!spec || !implementedCharts.has(spec.chart)) {
@@ -818,6 +840,39 @@
     if (!added.length) return;
     const summary = added.map(filterSummary).join(' and ');
     await applyFilterChange(composeFilters([...base, ...added], dashboardSelections), { kind: 'filter', summary: `Filter ${summary}`, details: { source: 'chart' } });
+  }
+
+  function loadChartDrafts() {
+    try { chartDrafts = readChartDrafts(localStorage.getItem(CHART_DRAFTS_STORAGE_KEY)); }
+    catch { chartDrafts = {}; }
+  }
+
+  function persistChartDraft() {
+    if (!selectedDataset || restoredFromMissing) return;
+    const next = { ...chartDrafts, [selectedDataset]: {
+      columns: visualizeColumns.map((column) => column.name), chart: visualizeChart,
+      metric: visualizeMetric, roles: visualizeRoles, layout: visualizeLayout, grain: visualizeGrain,
+      formula: visualizeFormula, card: visualizeCard,
+    } };
+    try {
+      localStorage.setItem(CHART_DRAFTS_STORAGE_KEY, JSON.stringify(next));
+      chartDrafts = next;
+      storageError = '';
+    } catch { storageError = 'Chart choices could not be stored in this browser.'; }
+  }
+
+  function restoreVisualizeDraft() {
+    const draft = Object.prototype.hasOwnProperty.call(chartDrafts, selectedDataset) ? chartDrafts[selectedDataset] : undefined;
+    visualizeColumns = restoreChartColumns(draft, result?.columns ?? []);
+    const valid = draft && visualizeColumns.length === draft.columns.length ? draft : undefined;
+    restoredFromMissing = !!draft && !valid;
+    visualizeChart = valid?.chart ?? null;
+    visualizeMetric = valid?.metric ?? null;
+    visualizeRoles = valid?.roles ?? {};
+    visualizeLayout = valid?.layout ?? null;
+    visualizeGrain = valid?.grain ?? null;
+    visualizeFormula = valid?.formula ?? null;
+    visualizeCard = valid?.card ?? {};
   }
 
   function loadDashboards() {
@@ -2968,8 +3023,8 @@
   }
   function collapseCell(row: number, column: string) { if (selectedCell?.row === row && selectedCell.column === column) selectedCell = { row, column, expanded: false }; }
   function sortFor(column: string): SortCondition | undefined { return sorts.find((sort) => sort.column === column); }
-  function compact(value: number | string | null | undefined): string { return value == null ? '—' : typeof value === 'string' ? value : new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 }).format(value); }
-  function count(value: AggregateCount): string { return typeof value === 'string' ? value : value.toLocaleString(); }
+  function compact(value: number | string | null | undefined): string { return value == null ? '—' : typeof value === 'string' ? value : new Intl.NumberFormat(undefined, { useGrouping: true, maximumFractionDigits: 4 }).format(value); }
+  function count(value: AggregateCount): string { return formatCount(value); }
   function distributionText(value: AggregateCount, values: { count: AggregateCount }[], index: number, total: AggregateCount): string {
     const amount = cumulativeDistribution ? (() => { const bigint = (globalThis as unknown as { BigInt(value: number | string): bigint }).BigInt; const sum = values.slice(0, index + 1).reduce((sum, item) => sum + bigint(item.count), bigint(0)); return sum <= bigint(Number.MAX_SAFE_INTEGER) ? Number(sum) : sum.toString(); })() : value;
     return distributionMode === 'percent' ? `${Number(total) === 0 ? '0.0' : (Number(amount) * 100 / Number(total)).toFixed(1)}%` : count(amount);
@@ -2977,8 +3032,8 @@
   // ponytail: numeric page input stops before multiplication loses integer precision; add a BigInt text pager only if a human needs deeper pages.
   function isSafeCount(value: AggregateCount): boolean { return typeof value === 'number' || value.length < 16 || (value.length === 16 && value <= String(Number.MAX_SAFE_INTEGER)); }
   function pageLimit(value: AggregateCount): number { const ceiling = Math.floor(Number.MAX_SAFE_INTEGER / pageSize); return isSafeCount(value) ? Math.min(Number(value), ceiling) : ceiling; }
-  function rangeStart(total: AggregateCount): string { return Number(total) === 0 ? '0' : ((page - 1) * pageSize + 1).toLocaleString(); }
-  function rangeEnd(total: AggregateCount): string { const end = page * pageSize; return (isSafeCount(total) ? Math.min(end, Number(total)) : end).toLocaleString(); }
+  function rangeStart(total: AggregateCount): string { return Number(total) === 0 ? '0' : count((page - 1) * pageSize + 1); }
+  function rangeEnd(total: AggregateCount): string { const end = page * pageSize; return count(isSafeCount(total) ? Math.min(end, Number(total)) : end); }
   function binLabel(bin: { lower: number | string; upper: number | string }): string { return `${compact(bin.lower)}–${compact(bin.upper)}`; }
   function showBin(bin: { lower: number | string; upper: number | string; count: AggregateCount }) { binReadout = `${binLabel(bin)} · ${count(bin.count)} rows`; }
 
@@ -3172,7 +3227,7 @@
                 {#snippet menus()}{@render operationMenus()}{/snippet}
               </QueryConditionBar>
               {#if cellFinderOpen}
-                <CellFinder term={cellSearchTerm} busy={cellSearching} notice={cellSearchNotice} onTerm={(term) => { cellSearchTerm = term; resetCellSearch(); }} onFind={findCellValue} onClose={() => { cellFinderOpen = false; resetCellSearch(); tableScroll?.focus(); }} />
+                <CellFinder term={cellSearchTerm} busy={cellSearching} notice={cellSearchNotice} counter={cellSearchCounter} onTerm={(term) => { cellSearchTerm = term; resetCellSearch(); }} onFind={findCellValue} onClose={() => { cellFinderOpen = false; resetCellSearch(); tableScroll?.focus(); }} />
               {/if}
               {#if sqlOpen}
                 <SqlEditorPanel

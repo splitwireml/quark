@@ -106,3 +106,8 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl20-review | SPL-20 | review | opus-high | briefs/spl20-review.md | ship; 3 P2 to fix (L78) |
 | spl20-fix1 | SPL-20 | 3 P2 | sonnet-medium | briefs/spl20-fix1.md | done; mutation-checked |
 | spl20-recheck1 | SPL-20 | recheck | opus-medium | briefs/spl20-recheck1.md | ship |
+| spl18-tests | SPL-18 polish | tests first | opus-high | briefs/spl18-tests.md | done; 11 red; dup error not reproduced |
+| spl18-code | SPL-18 | code | sol-high | briefs/spl18-code.md | done; gates pass; find count max 214 ms |
+| spl18-review | SPL-18 | review | opus-high | briefs/spl18-review.md | fix: P1 chart draft erased + 7 P2 |
+| spl18-fix1 | SPL-18 | P1 + P2s | sol-high | briefs/spl18-fix1.md | done; gates pass; count max 42 ms |
+| spl18-recheck1 | SPL-18 | recheck | opus-high | briefs/spl18-recheck1.md | ship; 2 optional P2 (L82) |
