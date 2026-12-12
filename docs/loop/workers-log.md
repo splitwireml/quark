@@ -190,4 +190,4 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t10-recheck | SPL-24 T10 | recheck | opus-high | briefs/spl24-t10-recheck.md | ship; P2-A 0.45 ms/call (L132) |
 | spl24-t10-p2a | SPL-24 T10 | P2-A Rust-side marker check | opus-medium | briefs/spl24-t10-p2a.md | done; 0.98 → 0.34 ms |
 | spl24-t10-p2a-recheck | SPL-24 T10 | P2-A recheck | opus-medium | briefs/spl24-t10-p2a-recheck.md | ship |
-| spl24-t8-diagnose | SPL-24 T8 | diagnose CI refusal cost | opus-high | briefs/spl24-t8-diagnose.md | running |
+| spl24-t8-diagnose | SPL-24 T8 | diagnose CI refusal cost | opus-high | briefs/spl24-t8-diagnose.md | done; IMPORTING lock wait, test-only fix |

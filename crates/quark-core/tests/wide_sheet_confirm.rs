@@ -2,6 +2,8 @@
 // Values sit in A1 and in the last column. `measure` binds 16-column batches, so 4,096 columns
 // confirm; one more is refused with a 422 before staging. These run in CI as the width's
 // correctness checks, and `perf_acceptance/workbook_measure.rs` holds the timing cap of 4,096.
+// Every test takes `SERIAL` first: imports queue on one process-wide lock, so a refusal running
+// beside another test's import waits out that import and times it, not its own work (T8 diagnosis).
 #![allow(clippy::unwrap_used)]
 
 use std::path::Path;
@@ -15,7 +17,10 @@ use quark_core::runtime::AppState;
 use quark_core::runtime::dirs::Dirs;
 use rust_xlsxwriter::Workbook;
 use serde_json::{Value, json};
+use tokio::sync::Mutex;
 use tower::ServiceExt;
+
+static SERIAL: Mutex<()> = Mutex::const_new(());
 
 /// Uploads a one-row sheet `columns` wide under `root` and confirms it: the status, the body and
 /// how long the confirm took.
@@ -74,6 +79,7 @@ fn files_under(dir: &Path) -> Vec<String> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn sparse_sheet_of_4096_columns_confirms() {
+    let _serial = SERIAL.lock().await;
     let root = tempfile::tempdir().unwrap();
 
     let (status, body, _) = confirm_sheet_of(root.path(), 4_096).await;
@@ -86,6 +92,7 @@ async fn sparse_sheet_of_4096_columns_confirms() {
 /// would take about as long), and with no workbook cache written.
 #[tokio::test(flavor = "multi_thread")]
 async fn sparse_sheet_of_4097_columns_is_refused_before_staging() {
+    let _serial = SERIAL.lock().await;
     let baseline_root = tempfile::tempdir().unwrap();
     let (baseline_status, baseline_body, staged) =
         confirm_sheet_of(baseline_root.path(), 4_096).await;
