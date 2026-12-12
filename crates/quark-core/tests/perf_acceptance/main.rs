@@ -9,7 +9,8 @@
 // and `nulls.rs` the NULL-fixture page case (SPL-22 T3); `sorted.rs` also holds the plain sorted-page
 // width cases (SPL-24 T1), `filtered.rs` the late rowid fetch cases (SPL-24 T2), and
 // `quantiles.rs` the one-quantile-list stats and box chart caps (SPL-24 T3), and `xlsx_level.rs`
-// the XLSX export cap at zip level 3 (SPL-24 T4).
+// the XLSX export cap at zip level 3 (SPL-24 T4), and `workbook_measure.rs` the two-phase measure
+// caps (SPL-24 T5).
 // The width cases (`*_the_same_at_8_and_52_columns`) run once `QUARK_PERF_WIDTH` is set; see `widths`.
 // Every case takes `SERIAL` first, so the cases never time each other. The route cases drive the
 // router over one shared 2M-row CSV and assert the median of a few runs against the confirmed cap.
@@ -26,6 +27,7 @@ mod quantiles;
 mod routes;
 mod sorted;
 mod spl22_baseline;
+mod workbook_measure;
 mod xlsx_level;
 
 use std::io::Cursor;
