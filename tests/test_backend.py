@@ -19,7 +19,7 @@ import duckdb
 import pytest
 
 import backend.app as backend_app
-from backend.app import page_count, safe
+from backend.app import page_count, safe, sheet_fits
 from backend_client import make_client
 
 
@@ -277,8 +277,30 @@ def test_xlsx_rejects_oversized_cells_without_truncating_csv(client, tmp_path):
     assert xlsx.status_code == 422
     assert "exceeds 32767" in xlsx.json()["detail"]
     assert len(list(csv.reader(io.StringIO(csv_response.text)))[1][0]) == 40000
-    assert not list(tmp_path.glob(".export-*"))
+    assert not list(tmp_path.rglob(".export-*"))
     assert set(ALL_TEMP_FILES) == existing_openpyxl_files
+
+
+def test_sheet_fits_holds_at_the_excel_limit_and_not_past_it():
+    assert sheet_fits(0)
+    assert sheet_fits(1_048_575)
+    assert not sheet_fits(1_048_576)
+
+
+def test_xlsx_over_the_row_limit_is_422_fast_and_leaves_no_file(client, tmp_path):
+    node = upload(client, "items.csv", b"value\n1\n")
+    # The first cell is oversized: a count-first export reports the row limit, a streaming one the text error.
+    sql = "SELECT CASE WHEN i = 0 THEN repeat('x', 40000) ELSE 'a' END AS v FROM range(1048576) t(i)"
+    started = time.monotonic()
+
+    response = client.post("/api/exports", json={"format": "xlsx", "sheets": [export_sheet(node, "Big", sql)]})
+
+    assert time.monotonic() - started < 10
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "XLSX holds at most 1,048,575 rows per sheet; filter the View or export it as CSV, Parquet or JSON"
+    )
+    assert not list(tmp_path.rglob(".export-*"))
 
 
 def test_export_rejects_non_read_only_unknown_and_external_sql(client, tmp_path):
@@ -2815,3 +2837,41 @@ def test_visualize_histogram_rejects_an_unknown_group(client):
     assert client.post(base + "/visualize", json={
         "spec": {"chart": "histogram", "encodings": {"value": "amount", "group": "missing"}},
     }).status_code == 422
+
+
+def test_xlsx_later_sheet_row_limit_is_checked_before_writing(client, tmp_path):
+    node = upload(client, "items.csv", b"value\n1\n")
+    response = client.post("/api/exports", json={
+        "format": "xlsx",
+        "sheets": [
+            export_sheet(node, "First", "SELECT repeat('x', 40000) AS v"),
+            export_sheet(node, "Big", "SELECT 1 AS v FROM range(1048576)"),
+        ],
+    })
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "XLSX holds at most 1,048,575 rows per sheet; filter the View or export it as CSV, Parquet or JSON"
+    )
+    assert not list(tmp_path.rglob(".export-*"))
+
+
+@pytest.mark.python_only
+def test_xlsx_stream_past_the_limit_is_422_and_leaves_no_file(client, tmp_path, monkeypatch):
+    node = upload(client, "items.csv", b"value\n1\n")
+    calls = []
+
+    def fits(rows):
+        # The count preflight passes; the stream then disagrees, as a volatile query can.
+        calls.append(rows)
+        return len(calls) == 1 or rows <= 3
+
+    monkeypatch.setattr(backend_app, "sheet_fits", fits)
+
+    response = client.post("/api/exports", json={
+        "format": "xlsx", "sheets": [export_sheet(node, "Big", "SELECT * FROM range(10) t(i)")],
+    })
+
+    assert response.status_code == 422
+    assert "1,048,575 rows per sheet" in response.json()["detail"]
+    assert not list(tmp_path.rglob(".export-*"))

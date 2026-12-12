@@ -313,6 +313,15 @@ def xlsx_row(worksheet: Any, values: Any) -> list[Any]:
     return row
 
 
+XLSX_ROW_LIMIT_MESSAGE = (
+    "XLSX holds at most 1,048,575 rows per sheet; filter the View or export it as CSV, Parquet or JSON"
+)
+
+
+def sheet_fits(rows: int) -> bool:
+    return rows <= 1_048_575
+
+
 def export_sheet_name(name: str, used: set[str]) -> str:
     base = INVALID_SHEET_NAME.sub("_", ILLEGAL_XML.sub("", name)).strip().strip("'") or "Sheet"
     base = base[:31].rstrip("'") or "Sheet"
@@ -976,6 +985,10 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
                     while rows := result.fetchmany(1000):
                         writer.writerows([csv_value(value) for value in row] for row in rows)
             else:
+                for _, con, sql in sheets:
+                    rows = con.execute(f"SELECT count(*) FROM ({sql})").fetchone()[0]
+                    if not sheet_fits(rows):
+                        raise HTTPException(422, XLSX_ROW_LIMIT_MESSAGE)
                 workbook = Workbook(write_only=True)
                 try:
                     used_names: set[str] = set()
@@ -983,8 +996,13 @@ def create_app(data_dir: str | Path | None = None) -> FastAPI:
                         worksheet = workbook.create_sheet(export_sheet_name(sheet.name, used_names))
                         result = con.execute(sql)
                         worksheet.append(xlsx_row(worksheet, (column[0] for column in result.description)))
+                        written = 0
                         while rows := result.fetchmany(1000):
                             for row in rows:
+                                written += 1
+                                # Backstop: a volatile query can stream more rows than it counted.
+                                if not sheet_fits(written):
+                                    raise HTTPException(422, XLSX_ROW_LIMIT_MESSAGE)
                                 worksheet.append(xlsx_row(worksheet, row))
                     workbook.save(path)
                 except Exception:

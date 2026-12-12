@@ -1,6 +1,6 @@
 # Rules for every worker
 
-- Repo: `/Users/mali/Development/quark-macos`, branch `rust-desktop/macos-backlog`. Stay inside the files your brief names, plus tests.
+- Repo: `/Users/mali/Development/quark-macos`, on whatever branch is checked out (one stacked branch per issue; never switch branches). Stay inside the files your brief names, plus tests.
 - Use rustup's toolchain: run `export PATH="$HOME/.cargo/bin:$PATH"` first (Homebrew's cargo 1.96 is earlier on PATH and fails).
 - Gate: `docs/loop/gate.sh quick <test-name-filter> ...`. Full suite: `docs/loop/gate.sh full`, only when your brief asks for it.
 - Never: commit, push, touch git remotes, Linear or credentials, start other agents, or weaken or delete existing tests to make yours pass.

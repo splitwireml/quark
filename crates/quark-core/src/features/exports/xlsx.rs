@@ -10,7 +10,7 @@ use duckdb::Connection;
 use rust_xlsxwriter::{Format, Workbook, Worksheet, XlsxError};
 
 use super::names::export_sheet_name;
-use super::service::{ExportFile, PreparedSheet, read_to_end};
+use super::service::{ExportFile, PreparedSheet, invalid_query, read_to_end};
 use super::stream::for_each_batch;
 use crate::error::{ApiError, ApiResult};
 use crate::relation::rows::select_list;
@@ -44,6 +44,23 @@ impl Formats {
     }
 }
 
+/// Whether a sheet of `rows` data rows fits Excel's limit.
+fn sheet_fits(rows: u64) -> bool {
+    rows <= u64::from(EXCEL_ROW_LIMIT)
+}
+
+/// Whether the streamed row at zero-based sheet row `row_number` runs past Excel's last row.
+fn past_the_limit(row_number: u32) -> bool {
+    !sheet_fits(u64::from(row_number))
+}
+
+fn row_limit_exceeded() -> ApiError {
+    ApiError::unprocessable(
+        "XLSX holds at most 1,048,575 rows per sheet; \
+         filter the View or export it as CSV, Parquet or JSON",
+    )
+}
+
 fn xlsx_failed(error: XlsxError) -> ApiError {
     tracing::error!(%error, "could not write a workbook");
     ApiError::internal("Internal error")
@@ -55,6 +72,21 @@ pub(super) fn write_xlsx(
     sheets: &[(Arc<Engine>, PreparedSheet)],
     dir: &Path,
 ) -> ApiResult<ExportFile> {
+    for (engine, sheet) in sheets {
+        read_to_end(engine, |conn| {
+            let rows: u64 = conn
+                .query_row(
+                    &format!("SELECT count(*) FROM ({})", sheet.sql),
+                    [],
+                    |row| row.get(0),
+                )
+                .map_err(invalid_query)?;
+            if !sheet_fits(rows) {
+                return Err(row_limit_exceeded());
+            }
+            Ok(())
+        })?;
+    }
     let (guard, file) = ExportFile::create(dir, ".xlsx")?;
     let formats = Formats::new();
     let mut workbook = Workbook::new();
@@ -93,11 +125,8 @@ fn write_sheet(
     let mut row_number = 1;
     for_each_batch(conn, &select, |batch| {
         for row in 0..batch.num_rows() {
-            if row_number > EXCEL_ROW_LIMIT {
-                return Err(ApiError::unprocessable(
-                    "XLSX holds at most 1,048,575 rows per sheet; \
-                     filter the View or export it as CSV, Parquet or JSON",
-                ));
+            if past_the_limit(row_number) {
+                return Err(row_limit_exceeded());
             }
             for (column, (meta, array)) in (0..).zip(sheet.columns.iter().zip(batch.columns())) {
                 let cell = export_cell(array.as_ref(), row, &meta.type_name, &chrono::Local);

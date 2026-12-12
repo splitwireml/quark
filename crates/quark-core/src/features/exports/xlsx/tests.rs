@@ -11,7 +11,7 @@ use rust_xlsxwriter::Format;
 use serde_json::{Value, json};
 
 use super::super::tests::{app, export, exports_in, failure, sheet};
-use super::{Formats, date_serial, date_time_serial};
+use super::{Formats, date_serial, date_time_serial, past_the_limit, sheet_fits};
 
 async fn workbook(response: Response<Body>) -> Xlsx<Cursor<Vec<u8>>> {
     assert_eq!(response.status(), 200);
@@ -170,4 +170,61 @@ fn dates_before_march_1900_follow_openpyxl_serials() {
     assert_eq!(date_serial(date(1900, 3, 1)), 61.0);
     let noon = date(1900, 1, 1).and_hms_opt(12, 0, 0).unwrap();
     assert_eq!(date_time_serial(noon), 1.5);
+}
+
+#[test]
+fn sheet_fits_holds_at_the_excel_limit_and_not_past_it() {
+    assert!(sheet_fits(0));
+    assert!(sheet_fits(1_048_575));
+    assert!(!sheet_fits(1_048_576));
+}
+
+#[test]
+fn the_streaming_backstop_accepts_the_last_excel_row_and_rejects_the_next() {
+    // Row 0 is the header, so zero-based row 1_048_575 is the last data row Excel holds.
+    assert!(!past_the_limit(1));
+    assert!(!past_the_limit(1_048_575));
+    assert!(past_the_limit(1_048_576));
+}
+
+#[tokio::test]
+async fn rows_are_counted_before_any_cell_is_written() {
+    // The first cell is oversized. A count-first export reports the row limit; a streaming one
+    // would hit the text error on row one.
+    let root = tempfile::tempdir().unwrap();
+    let app = app(root.path());
+    let sql =
+        "SELECT CASE WHEN i = 0 THEN repeat('x', 40000) ELSE 'a' END AS v FROM range(1048576) t(i)";
+
+    let failed = export(&app, xlsx_request(&[named("Big", sql)])).await;
+
+    let (status, detail) = failure(failed).await;
+    assert_eq!(status, 422);
+    assert!(
+        detail.starts_with("XLSX holds at most 1,048,575 rows per sheet"),
+        "{detail}"
+    );
+    assert!(exports_in(root.path()).is_empty());
+}
+
+#[tokio::test]
+async fn all_sheet_rows_are_counted_before_the_first_sheet_is_written() {
+    let root = tempfile::tempdir().unwrap();
+    let app = app(root.path());
+    let failed = export(
+        &app,
+        xlsx_request(&[
+            named("First", "SELECT repeat('x', 40000) AS v"),
+            named("Big", "SELECT 1 AS v FROM range(1048576)"),
+        ]),
+    )
+    .await;
+
+    let (status, detail) = failure(failed).await;
+    assert_eq!(status, 422);
+    assert!(
+        detail.starts_with("XLSX holds at most 1,048,575 rows per sheet"),
+        "{detail}"
+    );
+    assert!(exports_in(root.path()).is_empty());
 }
