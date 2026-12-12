@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SEC-16 (ledger L74): hardened runtime with no exceptions. CI fails if one is added. -->
+<plist version="1.0">
+<dict/>
+</plist>
