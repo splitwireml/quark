@@ -1,6 +1,6 @@
 <script lang="ts">
   import { concatRows, type TableRows } from './lib/table-rows';
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import { basicSetup, EditorView } from 'codemirror';
   import { autocompletion, completionStatus, startCompletion, type CompletionSource } from '@codemirror/autocomplete';
   import { keywordCompletionSource, schemaCompletionSource, sql, StandardSQL, type SQLConfig, type SQLNamespace } from '@codemirror/lang-sql';
@@ -8,6 +8,7 @@
   import * as api from './lib/api';
   import { downloadBlob } from './lib/downloads';
   import { formatCount } from './lib/format';
+  import { columnsAtNullFraction, isNullFractionPending, mergeNullFractions, nullFractionsKey } from './lib/null-fractions';
   import { CHART_DRAFTS_STORAGE_KEY, readChartDrafts, restoreChartColumns, type ChartDraft } from './lib/chart-drafts';
   import { buildAggregateSql } from './lib/aggregate-sql';
   import { buildJoinSql } from './lib/join-sql';
@@ -19,7 +20,7 @@
   import { applyRoles, chartRoles, classifyColumn, filtersFromMark, metricCardOp, suggestCharts } from './lib/visualize';
   import { chartTitle, sameQuery, nextDashboardName, clampPlacement, composeFilters, DASHBOARD_STORAGE_KEY, DEFAULT_TILE, METRIC_TILE, emptyDashboardDataset, filtersForChart, readDashboards, selectionChartIdAtFilterIndex, updateActiveDashboardTab, updatePlacedChart, withoutSelections } from './lib/dashboard';
   import { chartThemeCssVariables, defaultChartThemePreferences, isChartPalette, readChartThemePreferences, serializeChartThemePreferences, type ChartPalette, type ChartThemePreferences } from './lib/chartThemes';
-  import type { AggregateCount, AggregateMetric, MetricCardStyle, MetricFormulaApply, AggregateRecipeItem, BaseViewInfo, CategoryValue, ChartMark, ChartSpec, ChartType, ColumnInfo, ColumnStats, DashboardDataset, DashboardPlacement, BarLayout, DashboardSelection, DatasetVersionHistory, EncodingRole, DistributionMode, ExportFormat, ExportOption, FilterCondition, FilterOperator, JoinWorkspaceRequest, JoinWorkspaceResponse, JsonLayout, NodeInfo, ProjectInfo, QueryResponse, RowDensity, SerializableValue, SortCondition, SourceSummary, TimeGrain, Version, VersionChange, VersionDiff, ViewHistory, VisualizeResponse, WorkbookPreview } from './lib/types';
+  import type { AggregateCount, AggregateMetric, MetricCardStyle, MetricFormulaApply, AggregateRecipeItem, BaseViewInfo, CategoryValue, ChartMark, ChartSpec, ChartType, ColumnInfo, ColumnStats, DashboardDataset, DashboardPlacement, BarLayout, DashboardSelection, DatasetVersionHistory, EncodingRole, DistributionMode, ExportFormat, ExportOption, FilterCondition, FilterOperator, JoinWorkspaceRequest, JoinWorkspaceResponse, JsonLayout, NodeInfo, ProjectInfo, QueryResponse, RowDensity, SerializableValue, SortCondition, SourceSummary, SqlQueryRequest, TimeGrain, Version, VersionChange, VersionDiff, ViewHistory, VisualizeResponse, WorkbookPreview } from './lib/types';
 
   import { editorHighlight, editorTheme } from './lib/editorTheme';
   import { readThemePreference, resolveScheme, themeStorageKey, type ColorScheme, type ThemePreference } from './lib/theme';
@@ -80,6 +81,7 @@
   let selectedNodeId = $state('');
   let selectedDataset = $state('');
   let result = $state.raw<QueryResponse | null>(null);
+  let resultRequest = $state.raw<(SqlQueryRequest & { targetNodeId: string }) | null>(null);
   let filters = $state<FilterCondition[]>([]);
   let sorts = $state<SortCondition[]>([]);
   let dedupeColumns = $state<string[]>([]);
@@ -1274,7 +1276,8 @@
     columnMutationError = '';
     error = '';
     try {
-      const next = await api.querySql(targetNodeId, { sql: query, page: 1, page_size: pageSize, filters: [], sorts: [], dedupe_columns: [] });
+      const body = $state.snapshot({ sql: query, page: 1, page_size: pageSize, filters: [], sorts: [], dedupe_columns: [] });
+      const next = await api.querySql(targetNodeId, body);
       if (id !== requestId) return false;
       closeSql(false);
       clearAggregateDraft();
@@ -1285,6 +1288,7 @@
       dedupeDraft = [];
       const preferredOrder = mutationColumnOrder(current, next, change);
       result = next;
+      resultRequest = { targetNodeId, ...body };
       reconcileColumns(next, preferredOrder);
       queryMode = 'sql';
       sqlText = query;
@@ -1692,10 +1696,12 @@
     historyBusy = true;
     try {
       // Fetch before changing history so a failed replay leaves both stacks intact.
-      const next = await api.querySql(point.activeSqlNodeId || activeProject?.node_id || history.nodeId, {
+      const targetNodeId = point.activeSqlNodeId || activeProject?.node_id || history.nodeId;
+      const body = $state.snapshot({
         sql: point.sqlBase || point.activeSql, page: point.page, page_size: pageSize,
         filters: point.filters, sorts: point.sorts, dedupe_columns: point.dedupeColumns,
       });
+      const next = await api.querySql(targetNodeId, body);
       if (point.historyId !== currentHistory?.id) return false;
       if (!replaceHistory(history)) return false;
       closeSql(false); clearAggregateDraft(); resetBackground();
@@ -1705,7 +1711,9 @@
       columnOrder = [...point.columnOrder]; hiddenColumns = [...point.hiddenColumns];
       activeJoin = point.join; sqlText = point.sqlText; sqlBase = point.sqlBase;
       activeSql = next.sql; activeSqlNodeId = point.activeSqlNodeId;
-      result = next; page = next.page; pageInput = String(next.page);
+      result = next;
+      resultRequest = { targetNodeId, ...body };
+      page = next.page; pageInput = String(next.page);
       reorderOrigin = null; selectedCell = null; editingCell = null; recordingNotice = '';
       await tick(); gridApi?.scrollToAbsoluteRow((page - 1) * pageSize);
       if (canvasMode === 'dashboard') void loadDashboardCharts();
@@ -2054,6 +2062,7 @@
     loadedSourceIds = [];
     loadingSourceId = '';
     result = null;
+    resultRequest = null;
     filters = [];
     sorts = [];
     dedupeColumns = [];
@@ -2381,9 +2390,11 @@
     error = '';
     sqlError = '';
     try {
-      const next = await api.querySql(targetNodeId, { sql: source, page, page_size: pageSize, filters, sorts, dedupe_columns: dedupeColumns });
+      const body = $state.snapshot({ sql: source, page, page_size: pageSize, filters, sorts, dedupe_columns: dedupeColumns });
+      const next = await api.querySql(targetNodeId, body);
       if (id !== requestId) return false;
       result = next;
+      resultRequest = { targetNodeId, ...body };
       reconcileColumns(next, keepSqlBase && columnOrder.length ? columnOrder : next.columns.map((column) => column.name));
       sqlBase = source;
       activeSql = next.sql;
@@ -2610,7 +2621,7 @@
     if (!isColumnProtected(column) && visibleColumns.length > 1 && setHidden([...hiddenColumns, column], { kind: 'hide', summary: `Hide ${column}`, details: { columns: [column] } })) lastHiddenColumn = column;
   }
   function hideColumnsAtNullFraction(fraction: number) {
-    const columns = visibleColumns.filter((column) => !isColumnProtected(column.name) && column.null_fraction >= fraction).slice(0, visibleColumns.length - 1);
+    const columns = columnsAtNullFraction(visibleColumns, fraction).filter((column) => !isColumnProtected(column.name)).slice(0, visibleColumns.length - 1);
     if (columns.length && setHidden([...hiddenColumns, ...columns.map((column) => column.name)], { kind: 'hide', summary: `Hide ${columns.length} column${columns.length === 1 ? '' : 's'}`, details: { columns: columns.map((column) => column.name) } })) lastHiddenColumn = columns[columns.length - 1].name;
   }
   function restoreColumn(column: string) {
@@ -2703,11 +2714,27 @@
     void consumePendingSelect();
   }
   function prefetchContext() {
-    const targetNodeId = activeSqlNodeId || selectedNodeId;
-    const sql = sqlBase || activeSql || activeVersion?.sql;
-    if (!targetNodeId || !sql || !result) return null;
-    return { targetNodeId, sql, filters, sorts, dedupe_columns: dedupeColumns, key: currentQueryKey(), generation: requestId };
+    if (!resultRequest || !result) return null;
+    return { ...resultRequest, key: nullFractionsKey(resultRequest), generation: requestId };
   }
+  let pendingFractionsKey = $derived(!loadingData && resultRequest && result?.columns.some(isNullFractionPending)
+    ? nullFractionsKey(resultRequest) : '');
+  $effect(() => {
+    const askedKey = pendingFractionsKey;
+    if (!askedKey) return;
+    const context = untrack(() => resultRequest)!;
+    const controller = new AbortController();
+    const { targetNodeId, ...body } = context;
+    void api.getSqlNullFractions(targetNodeId, body, controller.signal).then((fractions) => {
+      if (controller.signal.aborted || !resultRequest || !result) return;
+      result = mergeNullFractions(result, fractions, askedKey, nullFractionsKey(resultRequest));
+    }).catch((reason) => {
+      if (!controller.signal.aborted && resultRequest && askedKey === nullFractionsKey(resultRequest)) {
+        error = `Could not measure column nulls: ${message(reason)}`;
+      }
+    });
+    return () => controller.abort();
+  });
   async function fetchPageBackground(page: number) {
     const context = prefetchContext();
     if (!context || !result || pendingPages.has(page) || pendingPages.size >= 2) return;
@@ -2718,12 +2745,12 @@
     const started = performance.now();
     try {
       const next = await api.querySql(context.targetNodeId, { sql: context.sql, page, page_size: result.page_size, filters: context.filters, sorts: context.sorts, dedupe_columns: context.dedupe_columns }, controller.signal);
-      if (controller.signal.aborted || context.generation !== requestId || context.key !== currentQueryKey() || !result) return;
+      if (controller.signal.aborted || context.generation !== requestId || !resultRequest || context.key !== nullFractionsKey(resultRequest) || !result) return;
       latencyMs = latencyEma(latencyMs, performance.now() - started);
       aheadCache = [...aheadCache.filter((entry) => entry.page !== next.page), { page: next.page, rows: next.rows, elapsed_ms: next.elapsed_ms }].slice(-2);
       fetchFailures.delete(page);
     } catch (reason) {
-      if (!controller.signal.aborted && context.generation === requestId && context.key === currentQueryKey()) {
+      if (!controller.signal.aborted && context.generation === requestId && resultRequest && context.key === nullFractionsKey(resultRequest)) {
         fetchFailures.set(page, { at: performance.now(), message: message(reason) });
       }
     } finally {
@@ -2750,7 +2777,7 @@
       // A viewport straddling the preview grid needs both small slices.
       const pages = pagesForRange(clamped, end, window.size, Math.ceil(total / window.size));
       const chunks = await Promise.all(pages.map((page) => api.querySql(context.targetNodeId, { sql: context.sql, page, page_size: window.size, filters: context.filters, sorts: context.sorts, dedupe_columns: context.dedupe_columns }, controller.signal)));
-      if (controller.signal.aborted || !dragHeld || context.generation !== requestId || context.key !== currentQueryKey()) return;
+      if (controller.signal.aborted || !dragHeld || context.generation !== requestId || !resultRequest || context.key !== nullFractionsKey(resultRequest)) return;
       snapshotCache = { start: (pages[0] - 1) * window.size, rows: concatRows(chunks.map((chunk) => chunk.rows)) };
     } catch { /* Retain visible rows; releasing retries with a full page. */ }
     finally { if (snapshotRequest === controller) snapshotRequest = null; }
@@ -2978,7 +3005,8 @@
     cellEditSaving = true;
     cellEditError = '';
     try {
-      const next = await api.querySql(targetNodeId, { sql: query, page: current.page, page_size: current.page_size, filters: [], sorts: [], dedupe_columns: [] });
+      const body = $state.snapshot({ sql: query, page: current.page, page_size: current.page_size, filters: [], sorts: [], dedupe_columns: [] });
+      const next = await api.querySql(targetNodeId, body);
       if (id !== requestId) return;
       closeSql(false);
       clearAggregateDraft();
@@ -2988,6 +3016,7 @@
       dedupeColumns = [];
       dedupeDraft = [];
       result = next;
+      resultRequest = { targetNodeId, ...body };
       reconcileColumns(next);
       queryMode = 'sql';
       sqlText = query;

@@ -5,6 +5,7 @@
 // View's SQL: its plain scan, or the scan wrapped by the column changes the user made
 // (`frontend/src/lib/mutation-sql.ts`). The 52-column count and first page may take at most 1.5x
 // the 8-column ones, for a 50-value key and for a unique one; a selective filter must prune the scan.
+// The cases run once `QUARK_PERF_WIDTH` is set (see `widths`), with the widths' runs interleaved.
 // clippy.toml allows unwrap only inside `#[test]` fns; the helpers below are test code too.
 
 use super::routes::reads_cache;
@@ -18,7 +19,7 @@ use std::ops::RangeInclusive;
 
 const MAX_RATIO: f64 = 1.5;
 const COUNT_CAP_MS: f64 = 100.0;
-const PAGE_CAP_MS: f64 = 300.0;
+pub(super) const PAGE_CAP_MS: f64 = 300.0;
 const SELECTIVE_CAP_MS: f64 = 50.0;
 const ROWS_KEPT: i64 = 2_000_000;
 
@@ -65,11 +66,11 @@ pub(super) struct Source {
     /// The project node, and the SQL and columns of the View the UI opens there.
     pub(super) view_node: String,
     pub(super) view_sql: String,
-    columns: Vec<String>,
+    pub(super) columns: Vec<String>,
 }
 
 /// `buildMutationSql` (frontend/src/lib/mutation-sql.ts): the View with a formula column at `index`.
-fn mutation_sql(
+pub(super) fn mutation_sql(
     source: &str,
     columns: &[String],
     index: usize,
@@ -103,7 +104,7 @@ impl Source {
 
 pub(super) struct Sources {
     pub(super) state: AppState,
-    app: Router,
+    pub(super) app: Router,
     pub(super) narrow: Source,
     pub(super) wide: Source,
 }
@@ -155,7 +156,7 @@ pub(super) fn sources() -> &'static Sources {
 }
 
 /// A first-page request sorted by `sort` descending and deduped on `key`, with `filters`.
-fn deduped(key: &str, sort: &str, filters: Value) -> Value {
+pub(super) fn deduped(key: &str, sort: &str, filters: Value) -> Value {
     json!({
         "page": 1,
         "page_size": 100,
@@ -166,7 +167,7 @@ fn deduped(key: &str, sort: &str, filters: Value) -> Value {
 }
 
 /// A filter on `id` above `floor` plus a number no earlier request used, so no cache answers it.
-fn above(floor: i64) -> Value {
+pub(super) fn above(floor: i64) -> Value {
     let fresh = FRESH.fetch_add(1, Ordering::Relaxed);
     json!([{"column": "id", "operator": ">", "value": floor + fresh}])
 }
@@ -227,6 +228,24 @@ pub(super) fn median_of(mut run: impl FnMut() -> Duration) -> Duration {
     median((0..RUNS).map(|_| run()).collect())
 }
 
+/// Runs per width in a width comparison (L88).
+const WIDTH_RUNS: usize = 7;
+
+/// The 8- and 52-column medians of `run`: one untimed warm-up each, then `WIDTH_RUNS` rounds that
+/// alternate the widths, so a slow spell on the machine lands on both sides of the ratio.
+pub(super) fn interleaved(mut run: impl FnMut(&Source) -> Duration) -> (Duration, Duration) {
+    let sources = sources();
+    let [narrow, wide] = [&sources.narrow, &sources.wide];
+    run(narrow);
+    run(wide);
+    let mut samples = (Vec::new(), Vec::new());
+    for _ in 0..WIDTH_RUNS {
+        samples.0.push(run(narrow));
+        samples.1.push(run(wide));
+    }
+    (median(samples.0), median(samples.1))
+}
+
 /// The 52-column time may be at most 1.5x the 8-column one: a target like the caps.
 fn within(narrow: Duration) -> Option<f64> {
     Some(narrow.as_secs_f64() * 1000.0 * MAX_RATIO)
@@ -245,29 +264,22 @@ pub(super) fn add_widths(
 }
 
 #[test]
-#[ignore = "timings depend on the machine; run with --ignored in a release build"]
 fn deduped_view_costs_the_same_at_8_and_52_columns() {
+    let Some(widths) = widths() else { return };
     let _serial = SERIAL.blocking_lock();
-    let sources = sources();
     let mut table = Table::default();
-    let mut measured = Vec::new();
-    for source in [&sources.narrow, &sources.wide] {
+    let counts = interleaved(|source| {
         let target = Target::Dataset(source.dataset.clone());
-        let count = median_of(|| {
-            let (elapsed, count) =
-                timed_count(source.node, &target, &deduped("grp", "price", above(0)));
-            assert_eq!(count, 50, "{}", source.node);
-            elapsed
-        });
-        let page = median_of(|| timed_dataset_page(source, &deduped("grp", "price", above(0))));
-        measured.push((count, page));
-    }
-    let [(narrow_count, narrow_page), (wide_count, wide_page)] = measured.try_into().unwrap();
-    let counts = (narrow_count, wide_count);
+        let (elapsed, count) =
+            timed_count(source.node, &target, &deduped("grp", "price", above(0)));
+        assert_eq!(count, 50, "{}", source.node);
+        elapsed
+    });
     add_widths(&mut table, "deduped count", counts, COUNT_CAP_MS);
-    let pages = (narrow_page, wide_page);
+    let pages =
+        interleaved(|source| timed_dataset_page(source, &deduped("grp", "price", above(0))));
     add_widths(&mut table, "deduped first page", pages, PAGE_CAP_MS);
-    table.finish();
+    table.finish_widths(&widths);
 }
 
 /// Times one first page as the UI loads it: `POST /sql` with the View's SQL, read as Arrow.
@@ -285,7 +297,7 @@ pub(super) fn timed_sql_page(
 
 /// Times the `/sql` count and first page of each source's View as `view` writes it, for requests
 /// from `body`, and adds the caps: each within its cap, 52 columns within 1.5x of 8.
-fn add_width_case(
+pub(super) fn add_width_case(
     table: &mut Table,
     runtime: &tokio::runtime::Runtime,
     case: &str,
@@ -293,32 +305,25 @@ fn add_width_case(
     body: impl Fn() -> Value,
     kept: RangeInclusive<i64>,
 ) {
-    let mut measured = Vec::new();
-    for source in [&sources().narrow, &sources().wide] {
-        let sql = view(source);
-        let target = Target::Sql(sql.clone());
-        let count = median_of(|| {
-            let (elapsed, count) = timed_count(&source.view_node, &target, &body());
-            assert!(kept.contains(&count), "{case}: {count} rows");
-            elapsed
-        });
-        let page = median_of(|| timed_sql_page(runtime, &source.view_node, &sql, body()));
-        measured.push((count, page));
-    }
-    let [(narrow_count, narrow_page), (wide_count, wide_page)] = measured.try_into().unwrap();
-    let counts = (narrow_count, wide_count);
+    let counts = interleaved(|source| {
+        let target = Target::Sql(view(source));
+        let (elapsed, count) = timed_count(&source.view_node, &target, &body());
+        assert!(kept.contains(&count), "{case}: {count} rows");
+        elapsed
+    });
     add_widths(table, &format!("{case}: count"), counts, COUNT_CAP_MS);
-    let pages = (narrow_page, wide_page);
+    let pages =
+        interleaved(|source| timed_sql_page(runtime, &source.view_node, &view(source), body()));
     add_widths(table, &format!("{case}: first page"), pages, PAGE_CAP_MS);
 }
 
 /// A 50-value key keeps 50 rows; a unique key keeps all of them, so its page sorts 2M rows.
-const GROUPS: RangeInclusive<i64> = 50..=50;
-const ALL: RangeInclusive<i64> = 1_990_000..=ROWS_KEPT;
+pub(super) const GROUPS: RangeInclusive<i64> = 50..=50;
+pub(super) const ALL: RangeInclusive<i64> = 1_990_000..=ROWS_KEPT;
 
 #[test]
-#[ignore = "timings depend on the machine; run with --ignored in a release build"]
 fn deduped_sql_route_costs_the_same_at_8_and_52_columns() {
+    let Some(widths) = widths() else { return };
     let _serial = SERIAL.blocking_lock();
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut table = Table::default();
@@ -354,12 +359,12 @@ fn deduped_sql_route_costs_the_same_at_8_and_52_columns() {
         page,
         Some(SELECTIVE_CAP_MS),
     );
-    table.finish();
+    table.finish_widths(&widths);
 }
 
 #[test]
-#[ignore = "timings depend on the machine; run with --ignored in a release build"]
 fn deduped_changed_view_costs_the_same_at_8_and_52_columns() {
+    let Some(widths) = widths() else { return };
     let _serial = SERIAL.blocking_lock();
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut table = Table::default();
@@ -388,5 +393,5 @@ fn deduped_changed_view_costs_the_same_at_8_and_52_columns() {
         let case = format!("/sql, {case}");
         add_width_case(&mut table, &runtime, &case, view, body, kept);
     }
-    table.finish();
+    table.finish_widths(&widths);
 }

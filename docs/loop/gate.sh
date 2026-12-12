@@ -20,6 +20,7 @@ if [ "$mode" = full ]; then
   # CI's live job (ledger L40). Playwright comes from frontend's lockfile (L65).
   step live
   (cd frontend && npx playwright install webkit >/dev/null)
+  QUARK_LIVE_BROWSER=webkit PLAYWRIGHT_EXECUTABLE_PATH= npm --prefix frontend run test:null-fractions-browser
   cargo build -p quark-core --bin quark-dev-server --locked
   PLAYWRIGHT_MODULE="$PWD/frontend/node_modules/playwright/index.mjs" npm --prefix frontend run test:live
 else

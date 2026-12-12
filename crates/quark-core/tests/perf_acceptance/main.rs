@@ -4,16 +4,23 @@
 // `cargo test -p quark-core --release --test perf_acceptance -- --ignored --nocapture`
 // The 2M-row setup and the timing helpers live here; `routes.rs` holds the spec section 9 cases and
 // `dedupe.rs` the dedupe width cases and `dedupe_parity.rs` the rowid parity check (SPL-13), and
-// `sorted.rs` the width case for a sort with ties (SPL-21).
+// `sorted.rs` the width case for a sort with ties (SPL-21), `macros.rs` the macro formula cases and
+// `spl22_baseline.rs` the record-only SPL-22 baselines, `cell_edits.rs` the cell-edit cases (SPL-22),
+// and `nulls.rs` the NULL-fixture page case (SPL-22 T3).
+// The width cases (`*_the_same_at_8_and_52_columns`) run once `QUARK_PERF_WIDTH` is set; see `widths`.
 // Every case takes `SERIAL` first, so the cases never time each other. The route cases drive the
 // router over one shared 2M-row CSV and assert the median of a few runs against the confirmed cap.
 // clippy.toml allows unwrap only inside `#[test]` fns; the helpers below are test code too.
 #![allow(clippy::unwrap_used)]
 
+mod cell_edits;
 mod dedupe;
 mod dedupe_parity;
+mod macros;
+mod nulls;
 mod routes;
 mod sorted;
+mod spl22_baseline;
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -382,4 +389,44 @@ async fn chart_case(perf: &Perf, case: &str, cap: Duration, spec: Value) {
         ("POST", uri.clone(), Some(body))
     })
     .await;
+}
+
+/// How the width cases run (SPL-22 Q1, L88). Every width case skips unless `QUARK_PERF_WIDTH` is
+/// set; set to `ratio` (CI, debug, macOS) they enforce only the 52/8 ratios, set to anything else
+/// the caps as well. CI runs them all with the filter `the_same_at_8_and_52_columns`.
+#[derive(PartialEq)]
+enum Widths {
+    RatioOnly,
+    All,
+}
+
+/// The width mode, or `None` (printing why) when the width cases are switched off.
+fn widths() -> Option<Widths> {
+    match std::env::var("QUARK_PERF_WIDTH").as_deref() {
+        Err(_) => {
+            println!("skipped: set QUARK_PERF_WIDTH=ratio (or =all) to run the width cases");
+            None
+        }
+        Ok("ratio") => Some(Widths::RatioOnly),
+        Ok(_) => Some(Widths::All),
+    }
+}
+
+/// The steps that compare 52 columns with 8; in `ratio` mode only these keep their target.
+fn is_ratio(step: &str) -> bool {
+    step.ends_with("within 1.5x") || step.ends_with("relative width <=1.2x")
+}
+
+impl Table {
+    /// `finish`, after dropping every target but the ratios when `widths` is `RatioOnly`.
+    fn finish_widths(mut self, widths: &Widths) {
+        if *widths == Widths::RatioOnly {
+            for (step, _, cap) in &mut self.0 {
+                if !is_ratio(step) {
+                    *cap = None;
+                }
+            }
+        }
+        self.finish();
+    }
 }

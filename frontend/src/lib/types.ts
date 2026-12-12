@@ -77,7 +77,7 @@ export interface ColumnInfo {
   name: string;
   type: string;
   numeric: boolean;
-  null_fraction: number;
+  null_fraction: number | null;
   profile_kind: ProfileKind | null;
 }
 
@@ -110,6 +110,11 @@ export interface QueryResponse {
   total_pages: AggregateCount;
   elapsed_ms: number;
   sql: string;
+}
+
+export interface NullFractionsResponse {
+  columns: ColumnInfo[];
+  total_rows: AggregateCount;
 }
 
 export interface SqlQueryRequest extends QueryRequest {

@@ -7,7 +7,7 @@ use axum::routing::post;
 use axum::{Json, Router};
 
 use super::model::{Format, PageBody};
-use super::service::run_page;
+use super::service::{run_null_fractions, run_page};
 use crate::error::ApiResult;
 use crate::http::deps::{ApiJson, Reader};
 use crate::relation::request::{QueryRequest, SqlQueryRequest};
@@ -22,6 +22,14 @@ pub fn routes() -> Router<AppState> {
             post(dataset_query),
         )
         .route("/api/nodes/{node_id}/sql", post(sql_query))
+        .route(
+            "/api/nodes/{node_id}/datasets/{dataset}/null-fractions",
+            post(dataset_null_fractions),
+        )
+        .route(
+            "/api/nodes/{node_id}/sql/null-fractions",
+            post(sql_null_fractions),
+        )
 }
 
 async fn dataset_query(
@@ -40,6 +48,34 @@ async fn sql_query(
 ) -> ApiResult<Response> {
     let target = Target::Sql(request.sql.clone());
     page(reader, target, request.query(), format).await
+}
+
+async fn dataset_null_fractions(
+    reader: ApiResult<Reader>,
+    Path((_node_id, dataset)): Path<(String, String)>,
+    ApiJson(request): ApiJson<QueryRequest>,
+) -> ApiResult<Response> {
+    null_fractions(reader, Target::Dataset(dataset), request).await
+}
+
+async fn sql_null_fractions(
+    reader: ApiResult<Reader>,
+    ApiJson(request): ApiJson<SqlQueryRequest>,
+) -> ApiResult<Response> {
+    let target = Target::Sql(request.sql.clone());
+    null_fractions(reader, target, request.query()).await
+}
+
+async fn null_fractions(
+    reader: ApiResult<Reader>,
+    target: Target,
+    request: QueryRequest,
+) -> ApiResult<Response> {
+    request.validate()?;
+    let stats = reader?
+        .run(move |engine, conn| run_null_fractions(engine, conn, &target, &request))
+        .await?;
+    Ok(Json(stats).into_response())
 }
 
 /// The reader arrives as a result so a bad body or page request is reported before an unknown node.

@@ -1,6 +1,6 @@
 import { apiFetch } from './api-transport';
 import { ARROW_MEDIA_TYPE, decodeQueryResponse } from './table-rows';
-import type { BaseViewInfo, CategoryValuesResponse, ColumnStats, DatasetInfo, ExportDownload, ExportRequest, JoinWorkspaceRequest, JoinWorkspaceResponse, NodeInfo, ProjectInfo, ProjectSourceInfo, QueryRequest, QueryResponse, SourceSummary, SqlQueryRequest, SqlVisualizeRequest, VisualizeRequest, VisualizeResponse, WorkbookPreview } from './types';
+import type { BaseViewInfo, CategoryValuesResponse, ColumnStats, DatasetInfo, ExportDownload, ExportRequest, JoinWorkspaceRequest, JoinWorkspaceResponse, NodeInfo, NullFractionsResponse, ProjectInfo, ProjectSourceInfo, QueryRequest, QueryResponse, SourceSummary, SqlQueryRequest, SqlVisualizeRequest, VisualizeRequest, VisualizeResponse, WorkbookPreview } from './types';
 
 async function responseFor(url: string, init?: RequestInit): Promise<Response> {
   const response = await apiFetch(url, init);
@@ -81,6 +81,10 @@ export function queryDataset(nodeId: string, dataset: string, body: QueryRequest
 
 export function querySql(nodeId: string, body: SqlQueryRequest, signal?: AbortSignal): Promise<QueryResponse> {
   return queryRequest(`/api/nodes/${encodeURIComponent(nodeId)}/sql`, body, signal);
+}
+
+export function getSqlNullFractions(nodeId: string, body: SqlQueryRequest, signal?: AbortSignal): Promise<NullFractionsResponse> {
+  return request(`/api/nodes/${encodeURIComponent(nodeId)}/sql/null-fractions`, { ...json(body), signal });
 }
 
 export function previewJoinWorkspace(body: JoinWorkspaceRequest): Promise<JoinWorkspaceResponse> {

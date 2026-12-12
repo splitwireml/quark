@@ -11,7 +11,10 @@ use crate::relation::guard::parse_select;
 use crate::shared::columns::ColumnMeta;
 use crate::shared::sql::sql_string;
 
+mod expressions;
 mod roundtrip;
+
+use expressions::{plain_star, rewrite_numbers, row_wise};
 
 pub(super) fn cached(
     conn: &Connection,
@@ -48,6 +51,12 @@ pub(super) fn cached(
         return Ok(Some(table));
     }
     let cached = parse_select(conn, &format!("SELECT *, rowid FROM {table}"))?;
+    let number = parse_select(conn, "SELECT rowid + 1")?;
+    // The classifier admits only filter-free chains over the immutable cache's dense rowids.
+    rewrite_numbers(
+        &mut parsed["statements"][0]["node"],
+        &number["statements"][0]["node"]["select_list"][0],
+    );
     carry_position(
         &mut parsed["statements"][0]["node"],
         &cached["statements"][0]["node"],
@@ -94,85 +103,14 @@ fn source<'a>(node: &'a Value, functions: &mut BTreeSet<String>) -> Option<&'a V
         {
             Some(from)
         }
-        "SUBQUERY" if select.iter().all(|expr| row_wise(expr, functions)) => {
+        "SUBQUERY"
+            if select
+                .iter()
+                .all(|expr| plain_star(expr) || row_wise(expr, functions)) =>
+        {
             source(&from["subquery"]["node"], functions)
         }
         _ => None,
-    }
-}
-
-fn plain_star(expr: &Value) -> bool {
-    expr["class"] == "STAR"
-        && expr["relation_name"] == ""
-        && expr["columns"] == false
-        && expr["expr"].is_null()
-        && [
-            "exclude_list",
-            "replace_list",
-            "qualified_exclude_list",
-            "rename_list",
-        ]
-        .iter()
-        .all(|key| empty(&expr[key]))
-}
-
-fn row_wise(value: &Value, functions: &mut BTreeSet<String>) -> bool {
-    // Unknown expressions stay generic: evaluating them after row selection may change results.
-    match value {
-        Value::Array(items) => items.iter().all(|item| row_wise(item, functions)),
-        Value::Object(fields) => {
-            if value["alias"]
-                .as_str()
-                .is_some_and(|alias| alias.eq_ignore_ascii_case("rowid"))
-            {
-                return false;
-            }
-            if let Some(class) = value["class"].as_str() {
-                match class {
-                    "COLUMN_REF" => {
-                        if value["column_names"].as_array().is_none_or(|names| {
-                            names
-                                .last()
-                                .and_then(Value::as_str)
-                                .is_none_or(|name| name.eq_ignore_ascii_case("rowid"))
-                        }) {
-                            return false;
-                        }
-                    }
-                    "FUNCTION" => {
-                        if value["schema"] != ""
-                            || value["catalog"] != ""
-                            || value["distinct"] != false
-                            || !value["filter"].is_null()
-                            || !empty(&value["order_bys"]["orders"])
-                            || value["export_state"] != false
-                        {
-                            return false;
-                        }
-                        let Some(name) = value["function_name"].as_str() else {
-                            return false;
-                        };
-                        functions.insert(name.to_owned());
-                    }
-                    "OPERATOR"
-                        if matches!(
-                            value["type"].as_str(),
-                            Some(
-                                "OPERATOR_NOT"
-                                    | "OPERATOR_IS_NULL"
-                                    | "OPERATOR_IS_NOT_NULL"
-                                    | "OPERATOR_COALESCE"
-                                    | "COMPARE_IN"
-                                    | "COMPARE_NOT_IN"
-                            )
-                        ) => {}
-                    "CONSTANT" | "CAST" | "CASE" | "COMPARISON" | "CONJUNCTION" | "BETWEEN" => {}
-                    _ => return false,
-                }
-            }
-            fields.values().all(|item| row_wise(item, functions))
-        }
-        _ => true,
     }
 }
 
@@ -185,14 +123,32 @@ fn scalar_functions(conn: &Connection, names: &BTreeSet<String>) -> ApiResult<bo
         .map(|name| sql_string(name))
         .collect::<Vec<_>>()
         .join(", ");
+    // Pin the row-wise macro expansions; changed or shadowed definitions stay generic.
+    let macros = [
+        ("nullif", "CASE  WHEN ((a = b)) THEN (NULL) ELSE a END"),
+        ("date_add", "(date + \"interval\")"),
+        (
+            "split_part",
+            "CASE  WHEN (((string IS NOT NULL) AND (\"delimiter\" IS NOT NULL) AND (\"position\" IS NOT NULL))) THEN (COALESCE(string_split(string, \"delimiter\")[\"position\"], '')) ELSE NULL END",
+        ),
+        ("fdiv", "floor((x / y))"),
+        ("fmod", "(x - (y * floor((x / y))))"),
+        ("list_append", "list_concat(l, list_value(e))"),
+    ];
+    let macro_names = macros.map(|(name, _)| sql_string(name)).join(", ");
+    let definitions = macros
+        .map(|(name, body)| format!("WHEN {} THEN {}", sql_string(name), sql_string(body)))
+        .join(" ");
     let count: usize = conn
         .query_row(
-            // Reject macros and ambiguous names as well as aggregates and volatile scalars.
+            // Every catalog row must qualify, including same-named attached functions.
             &format!(
                 "SELECT count(*) FROM (SELECT function_name FROM duckdb_functions() \
              WHERE function_name IN ({names_sql}) GROUP BY function_name \
-             HAVING bool_and(coalesce(function_type = 'scalar' AND stability = 'CONSISTENT' \
-             AND internal AND NOT has_side_effects, false)))"
+             HAVING bool_and(coalesce(internal AND CASE WHEN function_name IN ({macro_names}) \
+             THEN function_type = 'macro' AND macro_definition = CASE function_name \
+             {definitions} END ELSE function_type = 'scalar' AND stability = 'CONSISTENT' \
+             AND NOT has_side_effects END, false)))"
             ),
             [],
             |row| row.get(0),
@@ -206,7 +162,9 @@ fn carry_position(node: &mut Value, cached: &Value) {
         *node = cached.clone();
     } else {
         carry_position(&mut node["from_table"]["subquery"]["node"], cached);
-        if let Some(select) = node["select_list"].as_array_mut() {
+        if let Some(select) = node["select_list"].as_array_mut()
+            && !select.iter().any(plain_star)
+        {
             select.push(
                 json!({"class": "COLUMN_REF", "type": "COLUMN_REF", "alias": "",
                 "column_names": ["rowid"]}),

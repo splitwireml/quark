@@ -111,3 +111,29 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl18-review | SPL-18 | review | opus-high | briefs/spl18-review.md | fix: P1 chart draft erased + 7 P2 |
 | spl18-fix1 | SPL-18 | P1 + P2s | sol-high | briefs/spl18-fix1.md | done; gates pass; count max 42 ms |
 | spl18-recheck1 | SPL-18 | recheck | opus-high | briefs/spl18-recheck1.md | ship; 2 optional P2 (L82) |
+| spl22-analysis | SPL-22 dedupe width | analysis + plan | opus-max | briefs/spl22-analysis.md | done; plan T1-T4, 4 questions (L85) |
+| spl22-t1-tests | SPL-22 T1 macros | tests first | opus-medium | briefs/spl22-t1-tests.md | done; route+perf+parity red |
+| spl22-t1-code | SPL-22 T1 | code | sol-high | briefs/spl22-t1-code.md | done; 52-col 88-102 ms (was 2.9-3.6 s); 605 core |
+| spl22-t1-review | SPL-22 T1 | review | opus-high | briefs/spl22-t1-review.md | ship; 3 P2 (L88) |
+| spl22-t2-tests | SPL-22 T2 cell edits | tests first + harness | opus-medium | briefs/spl22-t2-tests.md | done; red as planned; harness median-of-7 interleaved |
+| spl22-t2-code | SPL-22 T2 | code | sol-high | briefs/spl22-t2-code.md | done; edit 52-col 90-140 ms (was 2.9 s); 615 core, pytest Py142/Rust125 |
+| spl22-t2-review | SPL-22 T2 | review | opus-max | briefs/spl22-t2-review.md | ship; 4 P2 (L90) |
+| spl22-t2-fix | SPL-22 T2 | review fixes | sol-medium | briefs/spl22-t2-fix.md | done; P2-1/2/4 red-green, gates pass |
+| spl22-t2-recheck | SPL-22 T2 | recheck | opus-high | briefs/spl22-t2-recheck.md | fix; P1-1 aliased star (L91) |
+| spl22-t2-fix2 | SPL-22 T2 | P1-1 fix | sol-medium | briefs/spl22-t2-fix2.md | done; alias guard red-green |
+| spl22-t2-recheck2 | SPL-22 T2 | recheck 2 | opus-high | briefs/spl22-t2-recheck2.md | ship |
+| spl22-t3-tests | SPL-22 T3 threshold | tests first | haiku-high | briefs/spl22-t3-tests.md | done; 6 red (NULL width 3.09x) |
+| spl22-t3-code | SPL-22 T3 | code | sol-medium | briefs/spl22-t3-code.md | done; NULL 3.15x->1.32x; core pass |
+| spl22-t3-review | SPL-22 T3 | review | opus-medium | briefs/spl22-t3-review.md | ship; 3 P2 (L94) |
+| spl22-t4-tests | SPL-22 T4 null fractions | measure + tests first | opus-medium | briefs/spl22-t4-tests.md | done; sku still 2.0-2.3x -> T4 needed; red tests |
+| spl22-t4-code | SPL-22 T4 | code | sol-high | briefs/spl22-t4-code.md | done; sku 1.17x, 639 core, pytest both, browser check |
+| spl22-t4-review | SPL-22 T4 | review | opus-high | briefs/spl22-t4-review.md | fix; P1-1 stale merge + 5 P2 (L97) |
+| spl22-t4-fix | SPL-22 T4 | review fixes | sol-high | briefs/spl22-t4-fix.md | done; all 5 fixed, grp 78/102 ms, sku 86/105 ms |
+| spl22-t4-recheck | SPL-22 T4 | recheck | opus-high | briefs/spl22-t4-recheck.md | ship; 2 P2 (L98) |
+| spl22-t4b-tests | SPL-22 T4b prefetch | tests first | opus-medium | briefs/spl22-t4b-tests.md | done; 2 new browser tests red, file green-able on WebKit |
+| spl22-t4b-code | SPL-22 T4b | code | sol-medium | briefs/spl22-t4b-code.md | done; WebKit 6/6, CI 58 |
+| spl22-t4b-review | SPL-22 T4b | review | opus-medium | briefs/spl22-t4b-review.md | fix; P1 skip passes, P2 unpinned step (L99) |
+| spl22-t4b-fix | SPL-22 T4b | review fixes | sol-medium | briefs/spl22-t4b-fix.md | done; TAP guard + step pin |
+| spl22-t4b-recheck | SPL-22 T4b | recheck | opus-medium | briefs/spl22-t4b-recheck.md | fix; P1-2 zero-test file passes (L100) |
+| spl22-t4b-fix2 | SPL-22 T4b | P1-2 fix | sol-low | briefs/spl22-t4b-fix2.md | done; 4 negatives rejected |
+| spl22-t4b-recheck2 | SPL-22 T4b | recheck 2 | opus-medium | briefs/spl22-t4b-recheck2.md | ship |

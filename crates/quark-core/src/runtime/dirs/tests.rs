@@ -146,3 +146,22 @@ fn lockdown_caps_spilling_at_32_gib() {
         setting(&expected, "max_temp_directory_size")
     );
 }
+
+/// SPL-22 T3 (plan case 3a, ledger L85 Q4): DuckDB passes a list of kept rowids as an exact filter
+/// only up to `dynamic_or_filter_threshold` keys. Every connection opens with 1000, so a 51-row
+/// page over NULLs reads its own rowids instead of every payload column.
+fn threshold(conn: &Connection) -> String {
+    conn.query_row(
+        "SELECT current_setting('dynamic_or_filter_threshold')::VARCHAR",
+        [],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+#[test]
+fn duckdb_config_sets_the_dynamic_or_filter_threshold_to_1000() {
+    let conn = Connection::open_in_memory_with_flags(duckdb_config().unwrap()).unwrap();
+
+    assert_eq!(threshold(&conn), "1000");
+}

@@ -9,6 +9,9 @@ use uuid::Uuid;
 
 use crate::shared::sql::sql_string;
 
+// Match request validation's private MAX_PAGE_SIZE so rowid filters stay dynamic for a full page.
+const DYNAMIC_OR_FILTER_THRESHOLD: &str = "1000";
+
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
     #[error("filesystem error: {0}")]
@@ -57,7 +60,8 @@ pub fn duckdb_config() -> duckdb::Result<Config> {
     Config::default()
         .with("autoinstall_known_extensions", "false")?
         .with("autoload_known_extensions", "false")?
-        .with("allow_community_extensions", "false")
+        .with("allow_community_extensions", "false")?
+        .with("dynamic_or_filter_threshold", DYNAMIC_OR_FILTER_THRESHOLD)
 }
 
 /// Creates the spill folder and points DuckDB's `temp_directory` at it.

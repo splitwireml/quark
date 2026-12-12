@@ -21,20 +21,28 @@ pub(super) fn cached(
     filters: &str,
     qualify: &str,
     order: &str,
-) -> (String, String) {
+) -> (String, String, String) {
+    let kept = format!("SELECT rowid AS {position} FROM {table}{filters}{qualify}");
+    let page = fetch(
+        table,
+        columns,
+        &format!("{kept} ORDER BY {order} LIMIT ? OFFSET ?"),
+    );
+    // Limit the narrow rowids before fetching payloads, including when nearly every key is unique.
+    (
+        fetch(table, columns, &kept),
+        format!("SELECT * EXCLUDE ({position}) FROM {page} ORDER BY {order}"),
+        kept,
+    )
+}
+
+/// Fetches payloads only for the supplied cached rowids (a query or a bounded numeric list).
+pub(crate) fn fetch(table: &str, columns: &[ColumnMeta], rows: &str) -> String {
+    let position = position(columns);
     let select = columns
         .iter()
         .map(|meta| quote_ident(&meta.name))
         .collect::<Vec<_>>()
         .join(", ");
-    let kept = format!("SELECT rowid AS {position} FROM {table}{filters}{qualify}");
-    let fetch = |rows: &str| {
-        format!("(SELECT rowid AS {position}, {select} FROM {table} WHERE rowid IN ({rows}))")
-    };
-    // Limit the narrow rowids before fetching payloads, including when nearly every key is unique.
-    let page = fetch(&format!("{kept} ORDER BY {order} LIMIT ? OFFSET ?"));
-    (
-        fetch(&kept),
-        format!("SELECT * EXCLUDE ({position}) FROM {page} ORDER BY {order}"),
-    )
+    format!("(SELECT rowid AS {position}, {select} FROM {table} WHERE rowid IN ({rows}))")
 }

@@ -27,3 +27,10 @@ pub enum PageBody {
     Json(Value),
     Arrow(Vec<u8>),
 }
+
+/// Exact column null fractions for a page's filtered, sorted and deduped relation.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NullFractions {
+    pub columns: Vec<ColumnSummary>,
+    pub total_rows: u64,
+}

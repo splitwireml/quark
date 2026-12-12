@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NullGauge from '../atoms/NullGauge.svelte';
   import { onDestroy, tick } from 'svelte';
   import MenuPopover from '../molecules/MenuPopover.svelte';
   import IconButton from '../atoms/IconButton.svelte';
@@ -308,7 +309,7 @@
             <span class="box" aria-hidden="true">{#if !hiddenColumns.includes(column.name)}✓{/if}</span>
             <span class="name" title={column.name}>{column.name}</span>
             <small>{column.type}</small>
-            <small class:warn={column.null_fraction >= 0.3}>{(column.null_fraction * 100).toFixed(0)}%</small>
+            <small class="nulls"><NullGauge fraction={column.null_fraction} /></small>
           </label>
           <div class="move-actions">
             <button type="button" disabled={orderIndex <= 0} aria-label={`Move ${column.name} up`} title="Move up" onclick={(event) => { event.stopPropagation(); void moveOneStep(column.name, -1); }}>↑</button>
@@ -325,6 +326,7 @@
 </MenuPopover>
 
 <style>
+  .nulls { display: flex; width: 88px; flex: none; }
   .search { padding: 9px 11px 0; }
   .search :global(.field) { display: flex; width: 100%; }
   .regex-error { margin: 0; font-size: 11px; color: var(--error); }
@@ -357,8 +359,7 @@
   }
   .visibility input:checked + .box { background: var(--action); border-color: var(--action); }
   .name { font-family: var(--font-mono); font-size: 11px; color: var(--ink); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .row small { max-width: 62px; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: 9.5px; color: var(--faint); flex: none; }
-  .row small.warn { color: var(--warning); }
+  .row small:not(.nulls) { max-width: 62px; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-mono); font-size: 9.5px; color: var(--faint); flex: none; }
   .move-actions { display: flex; gap: 2px; flex: none; }
   .move-actions button { width: 20px; height: 22px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--muted); font-size: 10px; }
   .move-actions button:hover:not(:disabled) { border-color: var(--faint); color: var(--ink); }

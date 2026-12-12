@@ -20,6 +20,8 @@ use std::fs;
 use std::io::Cursor;
 use tower::ServiceExt;
 
+mod null_fractions;
+
 async fn panic_while_locked(State(state): State<AppState>, Path(node_id): Path<String>) {
     let _ = blocking(move || -> ApiResult<()> {
         let engine = state.engine_for_node(&node_id)?;

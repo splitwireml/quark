@@ -11,6 +11,7 @@ use crate::shared::sql::quote_ident;
 use crate::shared::types::is_text;
 
 mod dedupe;
+pub(crate) use dedupe::fetch;
 mod sorts;
 
 /// A filtered relation, ordered query, parameters and SQL with inlined literals.
@@ -21,6 +22,7 @@ pub struct BuiltQuery {
     pub params: Vec<Value>,
     pub display: String,
     pub(crate) page: Option<String>,
+    pub(crate) kept: Option<(String, String)>,
 }
 
 const OPERATORS: [&str; 13] = [
@@ -174,6 +176,7 @@ pub(crate) fn build_with_rowid(
         None => (String::new(), String::new()),
     };
     let mut page = None;
+    let mut kept = None;
     let plain = request.dedupe_columns.is_empty() && (orders.is_empty() || rowid_table.is_none());
     let (relation, display_relation, select) = if plain {
         // Unordered numbering cannot stabilize grouped/joined SQL across executions (L27).
@@ -207,9 +210,10 @@ pub(crate) fn build_with_rowid(
         };
         let relation = match rowid_table {
             Some(cache) => {
-                let (relation, query) =
+                let (relation, query, rows) =
                     dedupe::cached(cache, columns, &position, &where_sql, &qualify, &ordering);
                 page = Some(query);
+                kept = Some((rows, position.clone()));
                 relation
             }
             None => numbered(table, &where_sql),
@@ -235,6 +239,7 @@ pub(crate) fn build_with_rowid(
         },
         params,
         page,
+        kept,
     })
 }
 

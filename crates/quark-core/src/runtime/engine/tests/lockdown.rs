@@ -6,7 +6,7 @@ use crate::runtime::registry::ProjectRecord;
 use duckdb::Config;
 use std::path::PathBuf;
 
-fn setting(conn: &Connection, name: &str) -> String {
+pub(super) fn setting(conn: &Connection, name: &str) -> String {
     conn.query_row(
         &format!("SELECT current_setting({})::VARCHAR", sql_string(name)),
         [],
@@ -34,7 +34,7 @@ fn assert_permission_error(result: duckdb::Result<String>, what: &str) {
     }
 }
 
-fn node_record(id: &str, file: &Path, sheets: Option<&[&str]>) -> SourceRecord {
+pub(super) fn node_record(id: &str, file: &Path, sheets: Option<&[&str]>) -> SourceRecord {
     SourceRecord {
         id: id.to_owned(),
         name: id.to_owned(),
@@ -47,7 +47,7 @@ fn node_record(id: &str, file: &Path, sheets: Option<&[&str]>) -> SourceRecord {
 }
 
 /// Two uploads in one folder, as `runtime/sources.rs` stores them.
-fn two_uploads(dirs: &Dirs) -> (PathBuf, PathBuf) {
+pub(super) fn two_uploads(dirs: &Dirs) -> (PathBuf, PathBuf) {
     let uploads = dirs.uploads();
     fs::create_dir_all(&uploads).unwrap();
     let first = uploads.join("first.csv");
@@ -67,13 +67,13 @@ fn write_workbook(path: &Path) {
     workbook.save(path).unwrap();
 }
 
-fn workbook_upload(dirs: &Dirs) -> PathBuf {
+pub(super) fn workbook_upload(dirs: &Dirs) -> PathBuf {
     let book = dirs.uploads().join("book.xlsx");
     write_workbook(&book);
     book
 }
 
-fn database_upload(dirs: &Dirs) -> PathBuf {
+pub(super) fn database_upload(dirs: &Dirs) -> PathBuf {
     let database = dirs.uploads().join("x.duckdb");
     Connection::open(&database)
         .unwrap()

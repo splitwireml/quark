@@ -1,14 +1,14 @@
 //! Executes one page of a dataset or SQL query: counts, null fractions and JSON rows.
 
-use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use duckdb::Connection;
 use duckdb::arrow::record_batch::RecordBatch;
 use serde_json::{Map, Value};
 
-use super::model::{Format, PageBody, PageMeta};
-use super::queries::{compute_stats, fetch_page, source_stats};
+use super::model::{Format, NullFractions, PageBody, PageMeta};
+use super::queries::fetch_page;
+
 use crate::error::{ApiError, ApiResult};
 use crate::relation::builder::build_with_rowid;
 use crate::relation::request::QueryRequest;
@@ -21,6 +21,8 @@ use crate::shared::columns::ColumnMeta;
 use crate::shared::encode::arrow::encode_page;
 use crate::shared::encode::cell::cell_json;
 use crate::shared::naming::page_count;
+
+mod stats;
 
 fn rows_json(batches: &[RecordBatch], columns: &[ColumnMeta]) -> Vec<Value> {
     let mut rows = Vec::with_capacity(batches.iter().map(RecordBatch::num_rows).sum());
@@ -125,45 +127,15 @@ pub fn run_page(
         ),
     };
 
-    let key = stats_key(&built.relation, relation_params);
-    let cached = engine.stats().get(&key);
-    let stats = match cached {
-        Some(stats) => stats,
-        None => {
-            // Profile the projected source too: replacements can introduce nulls in any column.
-            let source = if let Some(table) = resolved
-                .rowid_table
-                .as_ref()
-                .filter(|_| !request.dedupe_columns.is_empty())
-            {
-                let source_key = stats_key(table, &[]);
-                let cached = engine.stats().get(&source_key);
-                Some(match cached {
-                    Some(stats) => stats,
-                    None => {
-                        engine
-                            .counters
-                            .count_queries
-                            .fetch_add(1, Ordering::Relaxed);
-                        let stats =
-                            source_stats(conn, table, &resolved.columns).map_err(unprocessable)?;
-                        engine.stats().insert(source_key, stats.clone());
-                        stats
-                    }
-                })
-            } else {
-                None
-            };
-            engine
-                .counters
-                .count_queries
-                .fetch_add(1, Ordering::Relaxed);
-            let stats = compute_stats(conn, relation, &resolved.columns, bound, source.as_ref())
-                .map_err(unprocessable)?;
-            engine.stats().insert(key, stats.clone());
-            stats
-        }
-    };
+    let stats = stats::load(
+        engine,
+        conn,
+        &resolved,
+        request,
+        (relation, bound, &built),
+        stats_key(&built.relation, relation_params),
+        true,
+    )?;
     let page = if saved.is_none() {
         built.page.as_deref()
     } else {
@@ -209,6 +181,48 @@ pub fn run_page(
         Format::Arrow => encode_page(&fetched.schema, &fetched.batches, &resolved.columns, body)
             .map(PageBody::Arrow),
     }
+}
+
+/// Measures exact fractions and replaces any pending page stats under the same cache key.
+pub fn run_null_fractions(
+    engine: &Engine,
+    conn: &Connection,
+    target: &Target,
+    request: &QueryRequest,
+) -> ApiResult<NullFractions> {
+    request.validate()?;
+    let resolved = resolve_query(
+        conn,
+        target,
+        !request.dedupe_columns.is_empty(),
+        !request.sorts.is_empty(),
+    )?;
+    let built = build_with_rowid(
+        &resolved.table,
+        &resolved.display_table,
+        &resolved.columns,
+        request,
+        resolved.rowid_table.as_deref(),
+    )?;
+    let mut params = if resolved.rowid_table.is_some() && !request.dedupe_columns.is_empty() {
+        Vec::new()
+    } else {
+        resolved.lead.clone()
+    };
+    params.extend(built.params.iter().cloned());
+    let stats = stats::load(
+        engine,
+        conn,
+        &resolved,
+        request,
+        (&built.relation, &params, &built),
+        stats_key(&built.relation, &params),
+        false,
+    )?;
+    Ok(NullFractions {
+        columns: stats.columns,
+        total_rows: stats.total_rows,
+    })
 }
 
 #[cfg(test)]
