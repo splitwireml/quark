@@ -2,9 +2,10 @@
 // Dataset pages also stay within 1.5x of their original SQL baseline (L24). Both routes retain
 // the 2,000ms cap. The old SQL below runs directly, without a production toggle: count/null
 // fractions, then the user's sort and LIMIT/OFFSET, with no hidden tie-break or result cache.
-// The 2M-row fixtures and median-of-five helpers are shared with SPL-13's dedupe width checks.
+// The 2M-row fixtures and the interleaved median-of-seven are shared with SPL-13's dedupe width
+// checks. The case runs once `QUARK_PERF_WIDTH` is set (see `widths`).
 
-use super::dedupe::{Source, median_of, sources, timed_sql_page};
+use super::dedupe::{Source, interleaved, sources, timed_sql_page};
 use super::*;
 use arrow::ipc::writer::StreamWriter;
 use quark_core::relation::describe::describe;
@@ -103,30 +104,28 @@ fn timed_dataset_page(source: &Source, body: &Value) -> Duration {
 }
 
 #[test]
-#[ignore = "timings depend on the machine; run with --ignored in a release build"]
 fn sorted_view_with_ties_costs_the_same_at_8_and_52_columns() {
+    let Some(widths) = widths() else { return };
     let _serial = SERIAL.blocking_lock();
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let sources = sources();
     let mut measured = Vec::new();
     for (page, offset) in [(1, "0"), (10_001, "1,000,000")] {
         for sql_view in [false, true] {
-            let [narrow, wide] = [&sources.narrow, &sources.wide].map(|source| {
-                let original = median_of(|| timed_original_page(source, sql_view, page));
-                let tied = median_of(|| {
-                    if sql_view {
-                        timed_sql_page(
-                            &runtime,
-                            &source.view_node,
-                            &source.view_sql,
-                            by_group(page),
-                        )
-                    } else {
-                        timed_dataset_page(source, &by_group(page))
-                    }
-                });
-                (original, tied)
+            let original = interleaved(|source| timed_original_page(source, sql_view, page));
+            let tied = interleaved(|source| {
+                if sql_view {
+                    timed_sql_page(
+                        &runtime,
+                        &source.view_node,
+                        &source.view_sql,
+                        by_group(page),
+                    )
+                } else {
+                    timed_dataset_page(source, &by_group(page))
+                }
             });
+            let (narrow, wide) = ((original.0, tied.0), (original.1, tied.1));
             let route = if sql_view { "/sql" } else { "dataset" };
             let step = format!("{route}, sorted by grp: page at offset {offset}");
             measured.push((step, sql_view, narrow, wide));
@@ -185,12 +184,12 @@ fn sorted_view_with_ties_costs_the_same_at_8_and_52_columns() {
     println!("\nUncached SQL View all-column ties, absolute cost only (L27):");
     println!("{:<20} {:>12} {:>12}", "offset", "8 cols ms", "52 cols ms");
     for (page, offset) in [(1, "0"), (10_001, "1,000,000")] {
-        let [narrow, wide] = [&sources.narrow, &sources.wide].map(|source| {
+        let (narrow, wide) = interleaved(|source| {
             let sql = format!(
                 "SELECT * FROM ({}) AS uncached WHERE \"id\" >= 0",
                 source.view_sql
             );
-            median_of(|| timed_sql_page(&runtime, &source.view_node, &sql, by_group(page)))
+            timed_sql_page(&runtime, &source.view_node, &sql, by_group(page))
         });
         println!(
             "{offset:<20} {:>12.2} {:>12.2}",
@@ -201,7 +200,7 @@ fn sorted_view_with_ties_costs_the_same_at_8_and_52_columns() {
     println!("\nGrouped SQL View all-column ties, absolute cost only (L27):");
     println!("{:<20} {:>12} {:>12}", "offset", "8 cols ms", "52 cols ms");
     for (page, offset) in [(1, "0"), (10_001, "1,000,000")] {
-        let [narrow, wide] = [&sources.narrow, &sources.wide].map(|source| {
+        let (narrow, wide) = interleaved(|source| {
             let engine = sources.state.engine_for_node(&source.view_node).unwrap();
             let columns = engine
                 .read(None, |conn| {
@@ -224,7 +223,7 @@ fn sorted_view_with_ties_costs_the_same_at_8_and_52_columns() {
                 "SELECT {select} FROM ({}) GROUP BY id, grp",
                 source.view_sql
             );
-            median_of(|| timed_sql_page(&runtime, &source.view_node, &sql, by_group(page)))
+            timed_sql_page(&runtime, &source.view_node, &sql, by_group(page))
         });
         println!(
             "{offset:<20} {:>12.2} {:>12.2}",
@@ -232,5 +231,5 @@ fn sorted_view_with_ties_costs_the_same_at_8_and_52_columns() {
             wide.as_secs_f64() * 1000.0
         );
     }
-    gates.finish();
+    gates.finish_widths(&widths);
 }

@@ -28,7 +28,7 @@ fn with_macro(source: &Source, expression: &str) -> String {
 }
 
 /// Whether the deduped relation over `target` reads the cache by rowid.
-fn takes_rowid_route(source: &Source, target: &Target) -> bool {
+pub(super) fn takes_rowid_route(source: &Source, target: &Target) -> bool {
     let engine = sources().state.engine_for_node(&source.view_node).unwrap();
     let request: QueryRequest = serde_json::from_value(deduped("grp", "price", above(0))).unwrap();
     engine
@@ -39,11 +39,7 @@ fn takes_rowid_route(source: &Source, target: &Target) -> bool {
 
 #[test]
 fn macro_formula_views_cost_the_same_at_8_and_52_columns() {
-    let widths = widths();
-    if widths == Widths::Skip {
-        println!("skipped: set QUARK_PERF_WIDTH=ratio (or =all) to run the width case");
-        return;
-    }
+    let Some(widths) = widths() else { return };
     let _serial = SERIAL.blocking_lock();
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut table = Table::default();
@@ -53,14 +49,7 @@ fn macro_formula_views_cost_the_same_at_8_and_52_columns() {
         let case = format!("/sql, {name} formula, dedupe on grp");
         add_width_case(&mut table, &runtime, &case, view, body, GROUPS);
     }
-    if widths == Widths::RatioOnly {
-        for (step, _, cap) in &mut table.0 {
-            if !step.ends_with("within 1.5x") {
-                *cap = None;
-            }
-        }
-    }
-    table.finish();
+    table.finish_widths(&widths);
 }
 
 #[test]

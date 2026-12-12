@@ -115,3 +115,10 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl22-t1-tests | SPL-22 T1 macros | tests first | opus-medium | briefs/spl22-t1-tests.md | done; route+perf+parity red |
 | spl22-t1-code | SPL-22 T1 | code | sol-high | briefs/spl22-t1-code.md | done; 52-col 88-102 ms (was 2.9-3.6 s); 605 core |
 | spl22-t1-review | SPL-22 T1 | review | opus-high | briefs/spl22-t1-review.md | ship; 3 P2 (L88) |
+| spl22-t2-tests | SPL-22 T2 cell edits | tests first + harness | opus-medium | briefs/spl22-t2-tests.md | done; red as planned; harness median-of-7 interleaved |
+| spl22-t2-code | SPL-22 T2 | code | sol-high | briefs/spl22-t2-code.md | done; edit 52-col 90-140 ms (was 2.9 s); 615 core, pytest Py142/Rust125 |
+| spl22-t2-review | SPL-22 T2 | review | opus-max | briefs/spl22-t2-review.md | ship; 4 P2 (L90) |
+| spl22-t2-fix | SPL-22 T2 | review fixes | sol-medium | briefs/spl22-t2-fix.md | done; P2-1/2/4 red-green, gates pass |
+| spl22-t2-recheck | SPL-22 T2 | recheck | opus-high | briefs/spl22-t2-recheck.md | fix; P1-1 aliased star (L91) |
+| spl22-t2-fix2 | SPL-22 T2 | P1-1 fix | sol-medium | briefs/spl22-t2-fix2.md | done; alias guard red-green |
+| spl22-t2-recheck2 | SPL-22 T2 | recheck 2 | opus-high | briefs/spl22-t2-recheck2.md | ship |
