@@ -10,7 +10,8 @@
 // width cases (SPL-24 T1), `filtered.rs` the late rowid fetch cases (SPL-24 T2), and
 // `quantiles.rs` the one-quantile-list stats and box chart caps (SPL-24 T3), and `xlsx_level.rs`
 // the XLSX export cap at zip level 3 (SPL-24 T4), and `workbook_measure.rs` the two-phase measure
-// caps (SPL-24 T5), and `csv_encode.rs` the CSV export cap with the buffered encoder (SPL-24 T6).
+// caps (SPL-24 T5), and `csv_encode.rs` the CSV export cap with the buffered encoder (SPL-24 T6), and
+// `filtered_nulls.rs` the deferred fractions of filtered NULL-fixture pages (SPL-24 T9).
 // The width cases (`*_the_same_at_8_and_52_columns`) run once `QUARK_PERF_WIDTH` is set; see `widths`.
 // Every case takes `SERIAL` first, so the cases never time each other. The route cases drive the
 // router over one shared 2M-row CSV and assert the median of a few runs against the confirmed cap.
@@ -22,6 +23,7 @@ mod csv_encode;
 mod dedupe;
 mod dedupe_parity;
 mod filtered;
+mod filtered_nulls;
 mod macros;
 mod nulls;
 mod quantiles;

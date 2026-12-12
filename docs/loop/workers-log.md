@@ -168,3 +168,5 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl24-t8-tests | SPL-24 T8 | red tests | opus-medium | briefs/spl24-t8-tests.md | done; 3 red, width cap 16,384 today |
 | spl24-t8-code | SPL-24 T8 | code | sol-medium | briefs/spl24-t8-code.md | done; serial suite pass, 2 timing flakes noted (L116) |
 | spl24-t8-review | SPL-24 T8 | review | opus-medium | briefs/spl24-t8-review.md | ship; 3 P3 deferred |
+| spl24-t9-tests | SPL-24 T9 | tests + measure | opus-medium | briefs/spl24-t9-tests.md | done; all green, covered by T1+T2 |
+| spl24-t9-review | SPL-24 T9 | review | opus-medium | briefs/spl24-t9-review.md | ship; both mutants red |

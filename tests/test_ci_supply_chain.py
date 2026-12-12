@@ -240,7 +240,7 @@ def test_width_ratios_run_only_on_macos_core():
         for path in (ROOT / "crates/quark-core/tests/perf_acceptance").glob("*.rs")
         for name in re.findall(r"(?m)^fn (\w*the_same_at_8_and_52_columns)\(", read(path))
     ]
-    assert len(cases) >= 10, f"CI filter must match all ten width cases; found {cases}"
+    assert len(cases) >= 11, f"CI filter must match all eleven width cases; found {cases}"
 
 
 @pytest.mark.parametrize("renamed", ["cell_edits.rs", "all"])

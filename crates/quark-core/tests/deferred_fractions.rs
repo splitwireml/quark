@@ -291,3 +291,23 @@ fn undeduped_sorted_page_defers_fractions_then_follow_up_matches_inline() {
         assert_eq!(page(&large, &target, &sorted)["columns"], exact["columns"]);
     }
 }
+
+#[test]
+fn undeduped_filtered_page_of_at_most_100_matches_stays_inline() {
+    // SPL-24 T9, L83's bound: 100 matches is measured inline; 101 is deferred.
+    for target in targets() {
+        let engine = engine(150_000);
+        let below = |bound: i64| {
+            request(json!({"filters": [{"column": "id", "operator": "<", "value": bound}]}))
+        };
+        let inline = page(&engine, &target, &below(100));
+        assert_eq!(inline["total_rows"], 100, "{target:?}");
+        for name in ["n", "n100"] {
+            assert_eq!(fraction(&inline, name), json!(0.25), "{name} {target:?}");
+        }
+        assert_eq!(fraction(&inline, "id"), json!(0.0), "{target:?}");
+        let pending = page(&engine, &target, &below(101));
+        assert_eq!(pending["total_rows"], 101, "{target:?}");
+        assert_eq!(fraction(&pending, "n"), Value::Null, "{target:?}");
+    }
+}
