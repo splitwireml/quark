@@ -14,7 +14,7 @@ use self::workbook::is_workbook;
 use crate::relation::describe::{DatasetInfo, describe};
 use crate::runtime::cache::columnar_key::{ColumnarJob, ColumnarKey};
 use crate::runtime::cache::responses::source_files;
-use crate::runtime::dirs::{Dirs, configure_spill, lock_down_paths};
+use crate::runtime::dirs::{Dirs, configure_engine_spill, duckdb_config, lock_down_paths};
 use crate::runtime::engine::{Engine, EngineKind};
 use crate::runtime::registry::{ProjectRecord, SourceRecord};
 use crate::shared::ids::{database_alias, dataset_id, source_schema, view_id};
@@ -48,7 +48,8 @@ pub(crate) fn is_database(path: &Path) -> bool {
 pub(crate) fn engine_version() -> &'static str {
     static VERSION: OnceLock<String> = OnceLock::new();
     VERSION.get_or_init(|| {
-        Connection::open_in_memory()
+        duckdb_config()
+            .and_then(Connection::open_in_memory_with_flags)
             .and_then(|conn| conn.version())
             .unwrap_or_default()
     })
@@ -103,8 +104,8 @@ impl Engine {
         sources: &[SourceRecord],
         dirs: &Dirs,
     ) -> anyhow::Result<Engine> {
-        let conn = Connection::open_in_memory()?;
-        configure_spill(&conn, dirs)?;
+        let conn = Connection::open_in_memory_with_flags(duckdb_config()?)?;
+        let spill = configure_engine_spill(&conn, dirs)?;
         let mut paths = Vec::with_capacity(sources.len());
         let mut caches = HashMap::new();
         for source in sources {
@@ -129,6 +130,7 @@ impl Engine {
             node_id: project.node_id.clone(),
         };
         let mut engine = Engine::new(kind, conn)?;
+        engine.hold_spill(spill);
         engine.caches = caches;
         engine.cache_dir.clone_from(&dirs.cache);
         engine.source_files = source_files(sources);

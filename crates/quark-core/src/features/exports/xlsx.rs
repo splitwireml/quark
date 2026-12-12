@@ -61,7 +61,9 @@ pub(super) fn write_xlsx(
     workbook.set_tempdir(dir).map_err(xlsx_failed)?;
     let mut used = HashSet::new();
     for (engine, sheet) in sheets {
-        let worksheet = workbook.add_worksheet_with_constant_memory();
+        let worksheet = workbook
+            .add_worksheet_with_constant_memory()
+            .map_err(xlsx_failed)?;
         worksheet
             .set_name(export_sheet_name(&sheet.name, &mut used))
             .map_err(xlsx_failed)?;

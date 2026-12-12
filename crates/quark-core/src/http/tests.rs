@@ -144,3 +144,75 @@ async fn wrong_method_is_405() {
         );
     }
 }
+
+#[test]
+fn error_class_finds_the_duckdb_error_type_in_wrapped_details() {
+    for (detail, class) in [
+        (
+            "Invalid SQL query: Binder Error: column 'x' not found",
+            "Binder Error",
+        ),
+        (
+            "This metric formula did not run: Conversion Error: Could not convert 'a'",
+            "Conversion Error",
+        ),
+        (
+            "Invalid filter value: Conversion Error: bad '1-2'",
+            "Conversion Error",
+        ),
+        (
+            "Could not open source: people_secret",
+            "Could not open source",
+        ),
+        ("Database not found", "Database not found"),
+        ("/Users/alice/x: nope", "other"),
+    ] {
+        assert_eq!(error_class(detail), class, "{detail}");
+    }
+}
+
+/// SEC-7: the log keeps status, route and error class, never the detail's cell value or absolute path.
+#[tokio::test]
+async fn failure_logs_leave_out_cell_values_and_paths() {
+    const DETAIL: &str = "Invalid SQL query: Conversion Error: Could not convert string '123-45-6789' to INT32 \
+        when casting from source column b (/Users/alice/secret/people.csv)";
+    async fn fail() -> Result<&'static str, ApiError> {
+        Err(ApiError::unprocessable(DETAIL))
+    }
+    let app: Router = Router::new()
+        .route("/api/nodes/n1/sql", get(fail))
+        .layer(middleware::from_fn(log_request));
+    capture_logs();
+
+    let response = app
+        .oneshot(
+            Request::get("/api/nodes/n1/sql")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["detail"], DETAIL, "the response keeps the full detail");
+
+    let logged = String::from_utf8(CAPTURED.with_borrow(Clone::clone)).unwrap();
+    for expected in [
+        "request failed",
+        "/api/nodes/n1/sql",
+        "422",
+        "Conversion Error",
+    ] {
+        assert!(
+            logged.contains(expected),
+            "missing {expected:?} in {logged}"
+        );
+    }
+    for leaked in ["123-45-6789", "/Users/alice", "people.csv", "INT32"] {
+        assert!(!logged.contains(leaked), "{leaked:?} leaked into {logged}");
+    }
+}

@@ -13,6 +13,8 @@ use tower::ServiceExt;
 
 use crate::http::router;
 use crate::runtime::AppState;
+use crate::runtime::cache::workbook::BUDGET;
+use crate::runtime::cache::workbook::fixtures::{SHARED_STRINGS, padded_workbook};
 use crate::runtime::registry::load_registry;
 use crate::runtime::state::fixtures::*;
 
@@ -319,6 +321,53 @@ async fn workbook_without_sheets_is_400_and_leaves_no_file() {
         body["detail"],
         "Could not open source: Workbook has no sheets"
     );
+    assert_eq!(uploads(&state), 0);
+}
+
+/// SEC-3: shared strings that inflate past the real part budget answer 422 before calamine reads
+/// them, and leave no node, stage or file behind.
+#[tokio::test]
+async fn oversized_workbook_upload_is_422_and_leaves_no_node() {
+    let root = tempfile::tempdir().unwrap();
+    let (app, state) = app(root.path());
+    let bomb = padded_workbook(&[(SHARED_STRINGS, BUDGET.part + (1 << 20))]);
+
+    for uri in ["/api/nodes/upload", "/api/projects/p/sources/upload"] {
+        let (status, body) = upload(&app, uri, &bomb).await;
+
+        assert_eq!(
+            (status, body),
+            (422, json!({"detail": "Workbook is too large to open"})),
+            "{uri}"
+        );
+    }
+    assert!(state.catalog().sources.is_empty());
+    assert!(state.catalog().pending_workbooks.is_empty());
+    assert_eq!(uploads(&state), 0);
+}
+
+/// Review P2-d (recheck 4): an OLE file (legacy `.xls`, or encrypted) is a 422 and leaves nothing.
+#[tokio::test]
+async fn ole_workbook_upload_is_422_and_leaves_no_node() {
+    let root = tempfile::tempdir().unwrap();
+    let (app, state) = app(root.path());
+    let mut ole = vec![0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+    ole.extend(workbook_bytes(root.path()));
+
+    for uri in ["/api/nodes/upload", "/api/projects/p/sources/upload"] {
+        let (status, body) = upload(&app, uri, &ole).await;
+
+        assert_eq!(
+            (status, body),
+            (
+                422,
+                json!({"detail": "Password-protected or legacy (.xls) workbooks aren't supported"})
+            ),
+            "{uri}"
+        );
+    }
+    assert!(state.catalog().sources.is_empty());
+    assert!(state.catalog().pending_workbooks.is_empty());
     assert_eq!(uploads(&state), 0);
 }
 

@@ -14,14 +14,35 @@ use tauri::{AppHandle, Runtime, WebviewWindow};
 const TIMEOUT: Duration = Duration::from_secs(30);
 const POLL: Duration = Duration::from_millis(100);
 
-/// Runs in the page: an authenticated read, then a blob export download. Once the download
-/// handler reports that download saved, a POST tells the API the whole path works.
+/// Bundled builds only: `tauri dev` loads `devUrl`, which gets no CSP header, so no violation
+/// would ever fire there.
+const CSP_STEP: &str = "  const port = Number(new URL(base).port);
+  const other = `http://127.0.0.1:${port - 1 || port + 1}`;
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error(`the CSP let a fetch to ${other} through`)),
+      3000,
+    );
+    document.addEventListener('securitypolicyviolation', (event) => {
+      if (event.effectiveDirective === 'connect-src' && event.blockedURI.startsWith(other)) {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+    fetch(other).catch(() => {});
+  });
+";
+
+/// Runs in the page: an authenticated read, a fetch to another loopback port that the CSP must
+/// block (SEC-4), then a blob export download. Once the download handler reports that download
+/// saved, a POST tells the API the whole path works.
 const SCRIPT: &str = "(async () => {
   const { base, token } = window.__QUARK_API__;
   const headers = { Authorization: `Bearer ${token}` };
   const projects = await fetch(`${base}/api/projects`, { headers });
   if (!projects.ok) throw new Error(`GET /api/projects answered ${projects.status}`);
   await projects.json();
+__CSP_STEP__
   const url = URL.createObjectURL(new Blob(['quark,self-test\\n'], { type: 'text/csv' }));
   window.__quarkDownloadFinished = async (event) => {
     if (event.url !== url || !event.success) return;
@@ -86,10 +107,12 @@ impl SelfTest {
 
 /// Starts the page-side checks once the page has loaded.
 pub(crate) fn run_in<R: Runtime>(window: &WebviewWindow<R>, filename: &str) {
-    let script = SCRIPT.replace(
-        "__SELF_TEST_FILENAME__",
-        &serde_json::json!(filename).to_string(),
-    );
+    let script = SCRIPT
+        .replace("__CSP_STEP__", if tauri::is_dev() { "" } else { CSP_STEP })
+        .replace(
+            "__SELF_TEST_FILENAME__",
+            &serde_json::json!(filename).to_string(),
+        );
     if let Err(error) = window.eval(script) {
         tracing::error!(%error, "could not start the transport self-test");
     }

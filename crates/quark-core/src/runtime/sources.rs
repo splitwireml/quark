@@ -10,7 +10,7 @@ use crate::runtime::engine::Engine;
 use crate::runtime::files::{remove_cache_files, remove_with_retry};
 use crate::runtime::mount::import_job;
 use crate::runtime::registry::{DEFAULT_PROJECT_ID, RawRecord, SourceRecord, save_registry};
-use crate::runtime::state::{AppState, cannot_open, registry_not_saved};
+use crate::runtime::state::{AppState, open_failed, registry_not_saved};
 
 impl AppState {
     /// Where an upload with this id and extension (with its dot) is stored.
@@ -18,9 +18,10 @@ impl AppState {
         self.0.dirs.uploads().join(format!("{node_id}{ext}"))
     }
 
-    /// Opens the engine behind `source`; a file that cannot be read is a 400.
+    /// Opens the engine behind `source`; a file that cannot be read is a 400, a workbook over
+    /// budget a 422.
     pub(crate) fn open_node_engine(&self, source: &SourceRecord) -> ApiResult<Engine> {
-        Engine::open_node(source, &self.0.dirs).map_err(|error| cannot_open(format!("{error:#}")))
+        Engine::open_node(source, &self.0.dirs).map_err(|error| open_failed(&error))
     }
 
     /// Adds an opened source to its project: the registry entry is saved before the catalog changes.

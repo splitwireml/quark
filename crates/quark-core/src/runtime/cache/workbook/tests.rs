@@ -1,7 +1,13 @@
 //! Tests for staging workbook sheets, one per `read_xlsx` rule in the workbook reading rules.
 
+use super::fixtures::whole_budget;
 use super::*;
 use rust_xlsxwriter::{ExcelDateTime, Format, Formula, Workbook, Worksheet};
+
+mod budget;
+mod cells;
+mod memory;
+mod versions;
 
 type Cells = Vec<Vec<Option<String>>>;
 
@@ -30,7 +36,7 @@ fn stage_named(sheet: &str, fill: impl FnOnce(&mut Worksheet)) -> (Vec<(String, 
     let path = dir.path().join("book.xlsx");
     workbook.save(&path).unwrap();
     let conn = Connection::open_in_memory().unwrap();
-    let columns = stage_sheet(&conn, &path, sheet, sheet).unwrap();
+    let columns = stage_sheet(&conn, &path, sheet, sheet, &mut whole_budget()).unwrap();
     let mut statement = conn
         .prepare(&format!(
             "SELECT * FROM {} ORDER BY rowid",
@@ -319,7 +325,8 @@ fn sheet_names_with_apostrophes_and_accents_stage_and_list_in_order() {
     workbook.save(&path).unwrap();
     assert_eq!(sheet_names(&path).unwrap(), ["O'Reilly", "Café Müller"]);
     let conn = Connection::open_in_memory().unwrap();
-    stage_sheet(&conn, &path, "Café Müller", "Café Müller").unwrap();
+    let mut left = whole_budget();
+    stage_sheet(&conn, &path, "Café Müller", "Café Müller", &mut left).unwrap();
     let city: String = conn
         .query_row("SELECT city FROM \"Café Müller\"", [], |row| row.get(0))
         .unwrap();

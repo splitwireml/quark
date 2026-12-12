@@ -1,4 +1,4 @@
-//! Tests for the dev server's command-line parsing.
+//! Tests for the dev server's command-line parsing and its Host check.
 
 use super::*;
 
@@ -39,4 +39,34 @@ fn explicit_cache_dir_wins_over_the_default() {
 fn unknown_flags_and_missing_values_are_rejected() {
     assert!(parse(args(&["--bogus", "1"])).is_none());
     assert!(parse(args(&["--port"])).is_none());
+}
+
+/// SEC-9: only `127.0.0.1:<port>` and `localhost:<port>` may reach the tokenless dev API.
+#[tokio::test]
+async fn dev_app_answers_only_loopback_hosts() {
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use tower::ServiceExt;
+
+    let root = tempfile::tempdir().unwrap();
+    let state = AppState::load(Dirs {
+        data: root.path().join("data"),
+        cache: root.path().join("cache"),
+    })
+    .unwrap();
+    let app = dev_app(state, 4242);
+
+    for (host, expected) in [
+        ("evil.example:4242", StatusCode::FORBIDDEN),
+        ("evil.example", StatusCode::FORBIDDEN),
+        ("127.0.0.1:4242", StatusCode::OK),
+        ("localhost:4242", StatusCode::OK),
+    ] {
+        let request = Request::get("/api/projects")
+            .header("host", host)
+            .body(Body::empty())
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), expected, "{host}");
+    }
 }

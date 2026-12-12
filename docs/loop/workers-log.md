@@ -34,3 +34,64 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl19-review | SPL-19 downloads | review | astra-xhigh | briefs/spl19-review.md | verdict fix: R1 P1 cleanup ownership; R2-R4 P2 |
 | spl19-fix1 | SPL-19 downloads | fix R1-R4 | sol-high | briefs/spl19-fix1.md | done; mutation shown; self-test ok |
 | spl19-recheck1 | SPL-19 downloads | recheck | astra-xhigh | briefs/spl19-recheck1.md | R1-R4 fixed; no new; verdict ship |
+| spl23-analysis | SPL-23 security | analysis | opus-max | briefs/spl23-analysis.md | done; 0 P0, 5 P1 (2 deferred), 12 P2; 6 batches |
+| gate-spl19 | SPL-19 | full gate, clean worktree @39cff4b | bash | - | PASSED: pytest rust 133/py 149, frontend ok |
+| spl23-b1-tests | SPL-23 b1 CI supply chain | tests first | haiku-high | briefs/spl23-b1-tests.md | done; 5 of 8 red |
+| spl23-b1-code | SPL-23 b1 CI supply chain | code | sol-medium | briefs/spl23-b1-code.md | done; 7/8 pytest (1 test false positive, L34); frontend + CLI 2.12.1 ok |
+| spl23-b1-testfix | SPL-23 b1 | test false positive | haiku-high | briefs/spl23-b1-testfix.md | done; 8/8; 3 negative proofs |
+| spl23-b1-review | SPL-23 b1 | review | astra-high | briefs/spl23-b1-review.md | verdict fix: P1 bundle cwd; 2 P2 test gaps |
+| spl23-b1-fix1 | SPL-23 b1 | fix P1 + 2xP2 | sol-medium | briefs/spl23-b1-fix1.md | done; real root build exit 0; 20 controls |
+| spl23-b1-recheck1 | SPL-23 b1 | recheck | astra-high | briefs/spl23-b1-recheck1.md | f1,f3 fixed; f2 open (escaped keys); run-block FP; verdict fix |
+| spl23-b1-fix2 | SPL-23 b1 | fix f2 via YAML parse | sol-medium | briefs/spl23-b1-fix2.md | done; 27 pass; quick ok |
+| spl23-b1-recheck2 | SPL-23 b1 | recheck | astra-high | briefs/spl23-b1-recheck2.md | all fixed; 48 YAML probes; verdict ship |
+| spl23-b2-tests | SPL-23 b2 XLSX budget | tests first | opus-high | briefs/spl23-b2-tests.md | done; 4 red, 3 guards |
+| spl23-b2-code | SPL-23 b2 XLSX budget | code | sol-high | briefs/spl23-b2-code.md | done; core 518; +3 ms open |
+| spl23-b2-review | SPL-23 b2 | review | astra-xhigh | briefs/spl23-b2-review.md | blocked by OpenAI cyber filter, no report (L38) |
+| spl23-b2-review2 | SPL-23 b2 | review (replacement) | opus-high | briefs/spl23-b2-review.md | verdict fix: P0 rels relocation; P1 cell buffering; 3 P2; SEC-18 found |
+| spl23-b2-fix1 | SPL-23 b2 | fix P0 P1 P2s | opus-high | briefs/spl23-b2-fix1.md | done; all fixed with tests; core lib 480 |
+| spl23-b2-recheck1 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck1.md | P0 + P2s fixed; P1 open (split events); N1 P1 to 2b; N2 N3 P2; verdict fix |
+| spl23-b2-fix2 | SPL-23 b2 | fix P1 N2 N3 | opus-high | briefs/spl23-b2-fix2.md | done; element cap via quick-xml tee; core 534 |
+| spl23-b2-recheck2 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck2.md | split + N2 N3 fixed; P1-a desync; P1-b uniqueCount abort; P1-c width; verdict fix |
+| spl23-b2-fix3 | SPL-23 b2 | fix P1-a P1-b P2-b | opus-high | briefs/spl23-b2-fix3.md | done; 384-case differential; core 538; flagged definedName |
+| spl23-b2-fix4 | SPL-23 b2 | workbook.xml limit | sonnet-medium | briefs/spl23-b2-fix4.md | done; red then green; full core pass |
+| spl23-b2-recheck3 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck3.md | all prior fixed; no new desync; P1-d OLE polyglot; P2-c; verdict fix |
+| spl23-b2-fix5 | SPL-23 b2 | OLE reject + 1536 cases | sonnet-medium | briefs/spl23-b2-fix5.md | done; core 540 |
+| spl23-b2-recheck4 | SPL-23 b2 | recheck | opus-high | briefs/spl23-b2-recheck4.md | verdict ship; P2-d (422 mapping test) to 2b |
+| spl19-live-fix | SPL-19 live regression | diagnose + fix | opus-high | briefs/spl19-live-fix.md | done; harness out of date; live green |
+| spl19-live-review2 | SPL-19 live fix | review | astra-medium | briefs/spl19-live-review.md | verdict fix: 2 P2 (status race; repeat-export friction) |
+| spl19-live-fix2 | SPL-19 live | fix 2 P2 | opus-high | briefs/spl19-live-fix2.md | done; trigger resets to choices; clock-paused harness |
+| spl19-live-recheck1 | SPL-19 live | recheck | astra-medium | briefs/spl19-live-recheck1.md | verdict ship |
+| spl23-b2b-tests | SPL-23 b2b import memory | tests first | opus-high | briefs/spl23-b2b-tests.md | done; 5 red 2 green; seams |
+| spl23-b2b-code | SPL-23 b2b | code | sol-high | briefs/spl23-b2b-code.md | done; 64-col measure batches; core 551; wide 2.08 GiB RSS accepted (L52) |
+| spl23-b2b-review | SPL-23 b2b | review | opus-high | briefs/spl23-b2b-review.md | stopped: diff still changing (L51) |
+| spl23-b2b-review2 | SPL-23 b2b | review | opus-high | briefs/spl23-b2b-review.md | verdict fix: P1 appender holds text (6.7 GiB fp); 3 P2 |
+| spl23-b2b-fix1 | SPL-23 b2b | fix P1-1 P2s | opus-high | briefs/spl23-b2b-fix1.md | P2s fixed; flush + 1 GiB in; target missed (4x Rust-side); core 558 |
+| spl23-b2b-fix2 | SPL-23 b2b | CELL_TEXT 256 MiB | haiku-high | briefs/spl23-b2b-fix2.md | done; CSV hint in 422 |
+| spl23-b2b-recheck1 | SPL-23 b2b | recheck | opus-high | briefs/spl23-b2b-recheck1.md | P1-1 fixed; new N1 multi-sheet 2.88 GiB; N2 dup r; verdict fix |
+| spl23-b2b-fix3 | SPL-23 b2b | per-import budget, dup r | opus-high | briefs/spl23-b2b-fix3.md | done; 8-sheet 422 at 1.32 GiB; core 561 |
+| spl23-b2b-recheck2 | SPL-23 b2b | recheck | opus-high | briefs/spl23-b2b-recheck2.md | verdict ship; N5 (node retention) and N6 (cache left on disk) to SPL-24 |
+| spl23-b3-tests | SPL-23 b3 shell start-up | tests first | opus-high | briefs/spl23-b3-tests.md | done; 5 red + 4 guards |
+| spl23-b3-code | SPL-23 b3 | code | opus-high | briefs/spl23-b3-code.md | done; gates green; debug self-test fails at CSP step |
+| spl23-b3-review | SPL-23 b3 | review | opus-high | briefs/spl23-b3-review.md | verdict fix: P1 debug self-test; P2s |
+| spl23-b3-fix1 | SPL-23 b3 | fix P1 + P2-1 | sonnet-medium | briefs/spl23-b3-fix1.md | done; dev self-test exit 0 |
+| spl23-b3-recheck1 | SPL-23 b3 | recheck | opus-high | briefs/spl23-b3-recheck1.md | verdict ship; dev + bundled-mode self-test exit 0 |
+| spl23-b4-tests | SPL-23 b4 DuckDB hardening | tests first | opus-high | briefs/spl23-b4-tests.md | done; 10 red + 2 guards; rulings L59 |
+| spl23-b4-code | SPL-23 b4 | code | opus-high | briefs/spl23-b4-code.md | done; 10 green; core full pass |
+| spl23-b4-review | SPL-23 b4 | review | opus-high | briefs/spl23-b4-review.md | ship; 3 P2; gate full PASSED |
+| spl23-b4-fix1 | SPL-23 b4 | P2-2 spill Arc, P2-3 cap | sonnet-medium | briefs/spl23-b4-fix1.md | done; gates green |
+| spl23-b4-recheck1 | SPL-23 b4 | recheck | opus-high | briefs/spl23-b4-recheck1.md | ship; N1 test gap accepted (L61) |
+| spl23-b5-tests | SPL-23 b5 logs + dev servers | tests first | sonnet-medium | briefs/spl23-b5-tests.md | done; 4 red + dev_app stub |
+| spl23-b5-code | SPL-23 b5 | code | sonnet-medium | briefs/spl23-b5-code.md | done; 4 green |
+| spl23-b5-review | SPL-23 b5 | review | opus-high | briefs/spl23-b5-review.md | ship; 4 P2; gate full PASSED |
+| spl23-b5-fix1 | SPL-23 b5 | P2-1/2/4 | sonnet-medium | briefs/spl23-b5-fix1.md | done; gates green |
+| spl23-b5-recheck1 | SPL-23 b5 | recheck | opus-high | briefs/spl23-b5-recheck1.md | ship; 2 nits |
+| spl23-b6a-tests | SPL-23 b6a deps + audit | tests first | sonnet-medium | briefs/spl23-b6a-tests.md | done; 11 red |
+| spl23-b6a-code | SPL-23 b6a | code | opus-high | briefs/spl23-b6a-code.md | done; gate full PASSED; audits clean; SBOM to SPL-27 |
+| spl23-b6a-review | SPL-23 b6a | review | opus-high | briefs/spl23-b6a-review.md | ship; 4 P2 accepted (L66); blocked once on an rm prompt, declined |
+| spl23-b6b-tests | SPL-23 b6b calamine/zip bump | tests first | sonnet-medium | briefs/spl23-b6b-tests.md | done; 4 red; zip fix 9.0.5 |
+| spl23-b6b-code | SPL-23 b6b | code | opus-high | briefs/spl23-b6b-code.md | done; 3 new parse paths bounded; gate full PASSED; CRLF fix (L70) |
+| spl23-b6b-review | SPL-23 b6b | security review | opus-high | briefs/spl23-b6b-review.md | ship + N1 P1 (nesting, since b2) + 3 P2 |
+| spl23-b6b-fix1 | SPL-23 b6b | N1 depth cap + P2s | opus-high | briefs/spl23-b6b-fix1.md | done; N1 422 at 11 MB; P2-b 0.06 s |
+| spl23-b6b-recheck1 | SPL-23 b6b | recheck | opus-high | briefs/spl23-b6b-recheck1.md | fix: N1b long tag names 3.06 GiB |
+| spl23-b6b-fix2 | SPL-23 b6b | N1b name cap | opus-medium | briefs/spl23-b6b-fix2.md | done; repro 422 at 13.5 MB |
+| spl23-b6b-recheck2 | SPL-23 b6b | recheck | opus-high | briefs/spl23-b6b-recheck2.md | ship; variants within +24 MiB |

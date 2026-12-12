@@ -14,7 +14,7 @@ use duckdb::{Connection, InterruptHandle};
 
 use super::columnar_files::{evict, remove_partial, remove_stray_partials};
 use super::columnar_key::{ColumnarJob, ColumnarKey};
-use crate::runtime::dirs::{Dirs, configure_spill, lock_down_paths};
+use crate::runtime::dirs::{Dirs, configure_spill, duckdb_config, lock_down_paths};
 
 /// The most the columnar folder may hold before the least recently used files go.
 // ponytail: fixed 10 GB cap; becomes a setting only if users need it.
@@ -189,7 +189,8 @@ impl WorkerContext {
         fs::create_dir_all(self.cache_dir.join("columnar"))
             .context("could not create the columnar folder")?;
         remove_partial(&partial);
-        let conn = Connection::open(&partial).context("could not create the columnar file")?;
+        let conn = Connection::open_with_flags(&partial, duckdb_config()?)
+            .context("could not create the columnar file")?;
         *self.shared.running() = Some(conn.interrupt_handle());
         self.ensure_running()?;
         configure_spill(&conn, &self.spill_dirs)?;

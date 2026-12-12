@@ -8,6 +8,8 @@ use crate::runtime::registry::{ProjectRecord, SourceRecord};
 use duckdb::{AccessMode, Config};
 use rust_xlsxwriter::{ExcelDateTime, Format, Workbook, Worksheet};
 
+mod budget;
+
 fn strings(sheet: &mut Worksheet, column: u16, values: &[&str]) {
     for (row, value) in (0u32..).zip(values) {
         sheet.write_string(row, column, *value).unwrap();
@@ -315,4 +317,74 @@ fn import_leaves_no_partial_file_on_failure() {
 
     assert!(result.is_err());
     assert!(cache_files(&cache).is_empty());
+}
+
+fn memory_limit(conn: &Connection) -> String {
+    conn.query_row("SELECT current_setting('memory_limit')", [], |row| {
+        row.get(0)
+    })
+    .unwrap()
+}
+
+/// Review N1 (ledger L47, L53): the import connection spills to disk past 1 GiB instead of
+/// holding DuckDB's default share of RAM.
+#[test]
+fn the_import_connection_limits_duckdb_memory_to_one_gib() {
+    let dir = tempfile::tempdir().unwrap();
+    let one_gib = Connection::open_in_memory().unwrap();
+    one_gib.execute_batch("SET memory_limit = '1GiB'").unwrap();
+
+    let conn = import_connection(&dir.path().join("partial.duckdb"), dir.path()).unwrap();
+
+    assert_eq!(memory_limit(&conn), memory_limit(&one_gib));
+}
+
+/// Review P2-3 (ledger L33, L60): the import connection spills at most 32 GiB.
+#[test]
+fn the_import_connection_caps_spilling_at_32_gib() {
+    let dir = tempfile::tempdir().unwrap();
+    let conn = import_connection(&dir.path().join("partial.duckdb"), dir.path()).unwrap();
+    let sql = "SELECT current_setting('max_temp_directory_size')";
+    let cap: String = conn.query_row(sql, [], |row| row.get(0)).unwrap();
+    assert_eq!(cap, "32.0 GiB");
+}
+
+#[test]
+fn the_import_connection_spills_under_the_cache_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let conn = import_connection(&dir.path().join("partial.duckdb"), dir.path()).unwrap();
+    let temp: String = conn
+        .query_row("SELECT current_setting('temp_directory')", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(Path::new(&temp), dir.path().join("duckdb-tmp"));
+    assert!(Path::new(&temp).is_dir());
+}
+
+#[test]
+fn typed_measures_keep_column_order_across_batches() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = save(dir.path(), |sheet| {
+        for column in 0..70 {
+            let header = format!("c{column}");
+            if column % 2 == 0 {
+                numbers(sheet, column, &header, &[f64::from(column)]);
+            } else {
+                strings(sheet, column, &[&header, "word"]);
+            }
+        }
+    });
+    let cached = import_workbook(&file, &sheets(), &dir.path().join("cache")).unwrap();
+    let conn = open_cache(&cached);
+    for column in 0..70 {
+        let name = format!("c{column}");
+        if column % 2 == 0 {
+            assert_eq!(column_type(&conn, "Sheet", &name), "DOUBLE");
+            assert_eq!(cell(&conn, "Sheet", &name, 0), format!("{column}.0"));
+        } else {
+            assert_eq!(column_type(&conn, "Sheet", &name), "VARCHAR");
+            assert_eq!(cell(&conn, "Sheet", &name, 0), "word");
+        }
+    }
 }

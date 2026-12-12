@@ -9,7 +9,9 @@ use super::{ViewInfo, attach_alias, database_paths, mount_dataset};
 use crate::runtime::cache::columnar_key::ColumnarKey;
 use crate::runtime::cache::workbook::sheet_names;
 use crate::runtime::cache::workbook_import::{import_workbook, workbook_key};
-use crate::runtime::dirs::{Dirs, configure_spill, lock_down_dirs};
+use crate::runtime::dirs::{
+    Dirs, EngineSpill, configure_engine_spill, duckdb_config, lock_down_dirs,
+};
 use crate::runtime::registry::{ProjectRecord, SourceRecord};
 use crate::shared::sql::quote_ident;
 
@@ -50,11 +52,15 @@ pub(super) fn allowed_paths(source: &SourceRecord, cache_dir: &Path) -> Vec<Stri
         .unwrap_or_default()
 }
 
-/// Opens a workbook node: every sheet copied from the cache into a table of its own.
-pub(crate) fn open_node(source: &SourceRecord, dirs: &Dirs) -> anyhow::Result<Connection> {
+/// Opens a workbook node: every sheet copied from the cache into a table of its own, with the
+/// engine's own spill folder.
+pub(crate) fn open_node(
+    source: &SourceRecord,
+    dirs: &Dirs,
+) -> anyhow::Result<(Connection, EngineSpill)> {
     let (key, file, sheets) = ready_cache(source, &dirs.cache)?;
-    let conn = Connection::open_in_memory()?;
-    configure_spill(&conn, dirs)?;
+    let conn = Connection::open_in_memory_with_flags(duckdb_config()?)?;
+    let spill = configure_engine_spill(&conn, dirs)?;
     let alias = attach_alias(&conn, &key, &file)?;
     for sheet in &sheets {
         let table = quote_ident(sheet);
@@ -63,9 +69,9 @@ pub(crate) fn open_node(source: &SourceRecord, dirs: &Dirs) -> anyhow::Result<Co
         ))?;
     }
     conn.execute_batch(&format!("DETACH {alias}"))?;
-    let parent = source.source.parent().unwrap_or(&source.source);
-    lock_down_dirs(&conn, &[parent.to_string_lossy().into_owned()])?;
-    Ok(conn)
+    // SEC-5: the sheets are in memory now, so the node needs no file at all.
+    lock_down_dirs(&conn, &[])?;
+    Ok((conn, spill))
 }
 
 /// Attaches the workbook's typed cache and returns the quoted origin of `sheet` in it, with the

@@ -1,0 +1,18 @@
+# cargo audit reads this file. Every ignored ID carries its reason (SEC-10, ledger L64).
+[advisories]
+ignore = [
+  # zip 6.0.0 only: libduckdb-sys's build dependency (DUCKDB_DOWNLOAD_LIB path, unused with
+  # `bundled`); never runs on user files and follows duckdb-rs (L67). Every runtime zip is 9.9.0.
+  "RUSTSEC-2026-0367", # zip 6.0.0 extract: SUID/SGID bits; build-only: libduckdb-sys
+  "RUSTSEC-2026-0368", # zip 6.0.0 extract: symlink targets; build-only: libduckdb-sys
+  "RUSTSEC-2026-0369", # zip 6.0.0 extract: permissions through symlinks; build-only: libduckdb-sys
+  "RUSTSEC-2026-0429", # zip 6.0.0 extract: symlink abort; build-only: libduckdb-sys
+  "RUSTSEC-2026-0545", # zip 6.0.0 AES: auth code unchecked; build-only: libduckdb-sys
+  "RUSTSEC-2026-0547", # zip 6.0.0 legacy decoders preallocate; build-only: libduckdb-sys
+  "RUSTSEC-2026-0548", # zip 6.0.0 ZipStreamReader names; build-only: libduckdb-sys
+  # Unmaintained, no fixed version: track (SEC-10).
+  "RUSTSEC-2026-0543", # chrono 0.4.45: unmaintained, no replacement release; track
+  "RUSTSEC-2026-0555", # chrono-tz 0.10.4 (dev only): unmaintained; track
+  "RUSTSEC-2024-0370", # proc-macro-error 1.0.4 (build only, via gtk-rs macros): unmaintained; track
+  "RUSTSEC-2024-0429", # glib 0.18.5: unsound VariantStrIter; Linux only (parked), fix with the Linux work
+]

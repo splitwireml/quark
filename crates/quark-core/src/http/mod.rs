@@ -19,6 +19,7 @@ use crate::runtime::AppState;
 pub(crate) mod deps;
 mod fallback;
 pub mod secure;
+pub mod serve;
 
 #[cfg(test)]
 mod tests;
@@ -47,7 +48,7 @@ pub fn router(state: AppState) -> Router {
 /// Error bodies are a short `{"detail": ...}`; anything larger is not read back for logging.
 const ERROR_BODY_LIMIT: usize = 64 * 1024;
 
-/// Logs method, path (never the query string), status and duration; failures also log their `detail`.
+/// Logs method, path (never the query string), status and duration; failures also log their error class, never the `detail`.
 async fn log_request(request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let path = request.uri().path().to_owned();
@@ -64,9 +65,33 @@ async fn log_request(request: Request, next: Next) -> Response {
         return Response::from_parts(parts, Body::empty());
     };
     if let Ok(error) = serde_json::from_slice::<ErrorBody>(&bytes) {
-        tracing::warn!(%path, status = status.as_u16(), detail = %error.detail, "request failed");
+        // SEC-7: the detail can quote cell values and absolute paths, so only its class is logged.
+        let class = error_class(&error.detail);
+        tracing::warn!(%path, status = status.as_u16(), class, "request failed");
     }
     Response::from_parts(parts, Body::from(bytes))
+}
+
+/// The DuckDB error type in a detail (`Conversion Error`), else its leading label
+/// (`Dataset not found`), or `other` when that holds anything but plain words, so values and
+/// paths never get through.
+fn error_class(detail: &str) -> &str {
+    let is_plain = |label: &str| {
+        label.len() <= 40 && label.chars().all(|c| c.is_ascii_alphabetic() || c == ' ')
+    };
+    let mut labels = detail.split(':').map(str::trim);
+    let first = labels.next().unwrap_or("");
+    if let Some(kind) = std::iter::once(first)
+        .chain(labels)
+        .find(|label| is_plain(label) && label.ends_with(" Error"))
+    {
+        return kind;
+    }
+    if is_plain(first) && !first.is_empty() {
+        first
+    } else {
+        "other"
+    }
 }
 
 #[derive(serde::Deserialize)]

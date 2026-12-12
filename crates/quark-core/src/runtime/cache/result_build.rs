@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::results::{Entries, MEMORY_DATABASE, RESULTS_SCHEMA, State, drop_statement, lock};
 use crate::relation::params::bind;
+use crate::runtime::dirs::EngineSpill;
 
 /// How often a running build checks that its entry is still wanted.
 const WATCH_INTERVAL: Duration = Duration::from_millis(10);
@@ -88,6 +89,7 @@ fn run_build(
 pub(super) fn start(
     conn: &Connection,
     entries: &Arc<Mutex<Entries>>,
+    spill: Option<Arc<EngineSpill>>,
     key: &str,
     table: &str,
     ordered_sql: &str,
@@ -111,5 +113,8 @@ pub(super) fn start(
     let (key, table, sql) = (key.to_owned(), table.to_owned(), ordered_sql.to_owned());
     Some(thread::spawn(move || {
         run_build(&clone, &entries, &key, &table, &sql, &params);
+        // The clone closes first, then the folder may go (the last holder removes it).
+        drop(clone);
+        drop(spill);
     }))
 }

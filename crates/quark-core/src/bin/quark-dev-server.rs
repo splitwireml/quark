@@ -5,6 +5,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Context;
+use axum::Router;
+use axum::extract::Request;
+use axum::http::{StatusCode, header};
+use axum::middleware::{self, Next};
+use axum::response::IntoResponse;
+use quark_core::http::serve::{HEADER_READ_TIMEOUT, raise_open_file_limit, serve};
 use quark_core::router;
 use quark_core::runtime::AppState;
 use quark_core::runtime::dirs::Dirs;
@@ -49,6 +55,26 @@ impl Options {
     }
 }
 
+/// The dev router: loopback only, no token. SEC-9: only `127.0.0.1:<port>` and `localhost:<port>`
+/// Hosts get an answer, which stops DNS rebinding.
+fn dev_app(state: AppState, port: u16) -> Router {
+    let allowed = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
+    router(state).layer(middleware::from_fn(move |request: Request, next: Next| {
+        let host = request
+            .headers()
+            .get(header::HOST)
+            .and_then(|h| h.to_str().ok());
+        let is_allowed = host.is_some_and(|h| allowed.iter().any(|a| a == h));
+        async move {
+            if is_allowed {
+                next.run(request).await
+            } else {
+                StatusCode::FORBIDDEN.into_response()
+            }
+        }
+    }))
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<ExitCode> {
     let Some(options) = parse(std::env::args().skip(1)) else {
@@ -61,6 +87,7 @@ async fn main() -> anyhow::Result<ExitCode> {
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
         .init();
+    raise_open_file_limit();
 
     let port = options.port;
     let state = AppState::load(options.into_dirs()).context("loading app state")?;
@@ -71,12 +98,16 @@ async fn main() -> anyhow::Result<ExitCode> {
     println!("QUARK_LISTENING {address}");
     std::io::stdout().flush().context("flushing stdout")?;
 
-    axum::serve(listener, router(state))
-        .with_graceful_shutdown(async {
+    serve(
+        listener,
+        dev_app(state, address.port()),
+        HEADER_READ_TIMEOUT,
+        async {
             let _ = tokio::signal::ctrl_c().await;
-        })
-        .await
-        .context("serving")?;
+        },
+    )
+    .await
+    .context("serving")?;
     Ok(ExitCode::SUCCESS)
 }
 
