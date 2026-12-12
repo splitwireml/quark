@@ -6,6 +6,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::runtime::files::seal;
+
 /// Deletes a partial import and the write-ahead log DuckDB may have left beside it.
 pub(super) fn remove_partial(partial: &Path) {
     let mut wal = OsString::from(partial);
@@ -56,7 +58,8 @@ pub(super) fn evict(columnar_dir: &Path, cap: u64) {
     }
 }
 
-/// Clears `*.partial` imports and every write-ahead log whose database file is gone.
+/// Clears `*.partial` imports and every write-ahead log whose database file is gone, and seals
+/// any cache file published before caches were sealed.
 pub(super) fn remove_stray_partials(columnar_dir: &Path) {
     let Ok(entries) = fs::read_dir(columnar_dir) else {
         return;
@@ -65,6 +68,10 @@ pub(super) fn remove_stray_partials(columnar_dir: &Path) {
         let name = path.to_string_lossy();
         if name.ends_with(".partial") {
             remove_partial(&path);
+        } else if name.ends_with(".duckdb") {
+            if let Err(error) = seal(&path) {
+                tracing::warn!(%error, "could not make a columnar file read-only");
+            }
         } else if let Some(database) = name.strip_suffix(".wal")
             && !Path::new(database).exists()
             && let Err(error) = fs::remove_file(&path)

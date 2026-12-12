@@ -5,6 +5,8 @@ use crate::runtime::state::fixtures::*;
 use serde_json::json;
 use std::path::PathBuf;
 
+mod workbook;
+
 #[test]
 fn delete_rules() {
     let root = tempfile::tempdir().unwrap();
@@ -269,28 +271,5 @@ fn register_source_with_same_id_keeps_the_first_publication() {
     assert_eq!(
         load_registry(&state.0.dirs.registry_file()),
         catalog.registry
-    );
-}
-
-/// Review P2-c: a workbook that fails the inflation check when its node opens answers 422,
-/// as it does at upload, not the 400 for an unreadable file.
-#[test]
-fn opening_an_oversized_workbook_node_is_422() {
-    use crate::runtime::cache::workbook::fixtures::{ROWS, workbook};
-    use crate::runtime::registry::SourceRecord;
-
-    let root = tempfile::tempdir().unwrap();
-    let state = started(root.path(), &[], &[]);
-    let book = root.path().join("big.xlsx");
-    let cell = "A".repeat(2 << 20);
-    let rows =
-        format!("{ROWS}<row r=\"2\"><c r=\"A2\" t=\"inlineStr\"><is><t>{cell}</t></is></c></row>");
-    std::fs::write(&book, workbook("xl/", &rows, &[])).unwrap();
-    let raw = json!({"id": "w", "name": "W", "kind": "xlsx", "source": book.to_string_lossy()});
-    let source = SourceRecord::from_raw(raw.as_object().unwrap()).unwrap();
-
-    assert_eq!(
-        failure(state.open_node_engine(&source)),
-        (422, "Workbook is too large to open".to_owned())
     );
 }

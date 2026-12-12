@@ -58,6 +58,7 @@ pub fn run_page(
         target,
         !request.dedupe_columns.is_empty(),
         !request.sorts.is_empty(),
+        !request.filters.is_empty(),
     )?;
     let built = build_with_rowid(
         &resolved.table,
@@ -131,7 +132,6 @@ pub fn run_page(
         engine,
         conn,
         &resolved,
-        request,
         (relation, bound, &built),
         stats_key(&built.relation, relation_params),
         true,
@@ -196,6 +196,7 @@ pub fn run_null_fractions(
         target,
         !request.dedupe_columns.is_empty(),
         !request.sorts.is_empty(),
+        !request.filters.is_empty(),
     )?;
     let built = build_with_rowid(
         &resolved.table,
@@ -214,7 +215,6 @@ pub fn run_null_fractions(
         engine,
         conn,
         &resolved,
-        request,
         (&built.relation, &params, &built),
         stats_key(&built.relation, &params),
         false,

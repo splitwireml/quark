@@ -52,7 +52,11 @@ fn assert_reuses_stats(sql: bool) {
             let PageBody::Json(body) = body else {
                 panic!("expected JSON")
             };
-            assert_eq!(engine.counters.count_queries.load(Ordering::Relaxed), 1);
+            // Filtered pages now warm the source profile as well as their filtered stats.
+            assert_eq!(
+                engine.counters.count_queries.load(Ordering::Relaxed),
+                if filtered { 2 } else { 1 }
+            );
             assert_eq!(body["total_rows"], if filtered { 6 } else { 10 });
             assert_eq!(body["columns"][1]["null_fraction"], 0.5);
             if let Some(first) = &first {

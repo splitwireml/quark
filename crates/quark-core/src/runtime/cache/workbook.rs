@@ -174,13 +174,22 @@ fn stage_sheet_within(
     Ok((names.into_iter().zip(declared).collect(), flushes))
 }
 
-/// The number of columns from `first` to `last`, 0-based, failing with `WorkbookTooLarge` past
-/// Excel's 16,384 (`XFD`; SEC-18, ledger L47).
+/// Product limit (L105 Q2): plan R7 measured 4,096 columns at 1,668 MB peak RSS;
+/// 8,182 columns ran out of memory after 7.67 s at 1,902 MB.
+const MAX_SHEET_COLUMNS: u32 = 4_096;
+
+/// Width context over `WorkbookTooLarge`, preserving existing checks for that error type.
+#[derive(Debug, thiserror::Error)]
+#[error("Sheet exceeds Quark's limit of 4,096 columns")]
+pub(crate) struct SheetTooWide;
+
+/// The number of columns from `first` to `last`, 0-based, failing with `WorkbookTooLarge`
+/// and `SheetTooWide` context past `MAX_SHEET_COLUMNS`.
 fn sheet_width(first: u32, last: u32) -> Result<usize> {
     let width = last.checked_sub(first).and_then(|span| span.checked_add(1));
     match width {
-        Some(width @ 1..=16_384) => Ok(width as usize),
-        _ => Err(WorkbookTooLarge.into()),
+        Some(width @ 1..=MAX_SHEET_COLUMNS) => Ok(width as usize),
+        _ => Err(anyhow::Error::from(WorkbookTooLarge).context(SheetTooWide)),
     }
 }
 

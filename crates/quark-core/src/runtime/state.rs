@@ -12,10 +12,11 @@ use anyhow::Context;
 use crate::error::ApiError;
 use crate::runtime::cache::columnar::ColumnarWorker;
 use crate::runtime::cache::columnar_key::ColumnarKey;
+use crate::runtime::cache::workbook::SheetTooWide;
 use crate::runtime::cache::workbook::{SheetTextTooLarge, WorkbookTooLarge, WorkbookUnsupported};
 use crate::runtime::catalog::Catalog;
-use crate::runtime::dirs::Dirs;
-use crate::runtime::files::{remove_cache_files, remove_orphan_uploads};
+use crate::runtime::dirs::{Dirs, EngineSpill};
+use crate::runtime::files::{remove_cache_files, tidy_uploads};
 use crate::runtime::joins::JoinSlots;
 use crate::runtime::mount::import_job;
 use crate::runtime::registry::{SourceRecord, default_project, load_projects, load_registry};
@@ -24,11 +25,12 @@ pub(crate) fn cannot_open(error: impl Display) -> ApiError {
     ApiError::bad_request(format!("Could not open source: {error}"))
 }
 
-/// A source that failed to open: a workbook over its inflation budget is a 422 (SEC-3), and so is
-/// the sheet that takes an import over its cell-text budget, with advice to save it as CSV (L54). Anything else is a 400.
+/// Workbook inflation (SEC-3), cell-text (L54) and width (L105 Q2) limits are 422; others are 400.
 pub(crate) fn open_failed(error: &anyhow::Error) -> ApiError {
     if let Some(too_large) = error.downcast_ref::<SheetTextTooLarge>() {
         ApiError::unprocessable(too_large.to_string())
+    } else if let Some(too_wide) = error.downcast_ref::<SheetTooWide>() {
+        ApiError::unprocessable(too_wide.to_string())
     } else if error.is::<WorkbookTooLarge>() {
         ApiError::unprocessable(WorkbookTooLarge.to_string())
     } else if error.is::<WorkbookUnsupported>() {
@@ -48,8 +50,7 @@ pub(crate) fn invalid_value(error: impl Display) -> ApiError {
     ApiError::unprocessable(format!("Invalid filter value: {error}"))
 }
 
-/// Deletes the leftovers of the last run. A file the system refuses to delete (Windows keeps
-/// an open one) is logged and skipped: it must not stop the app from starting.
+/// Deletes last run's leftovers; a refused delete (Windows keeps open files) is logged, not fatal.
 fn empty_folder(folder: &Path) {
     if let Err(error) = fs::remove_dir_all(folder)
         && error.kind() != io::ErrorKind::NotFound
@@ -81,6 +82,7 @@ impl AppState {
             empty_folder(folder);
             fs::create_dir_all(folder).with_context(|| format!("creating {}", folder.display()))?;
         }
+        EngineSpill::sweep_links(&dirs).context("creating the links folder")?;
 
         let mut projects = vec![default_project()];
         projects.extend(load_projects(&dirs.projects_file()));
@@ -90,7 +92,7 @@ impl AppState {
             .filter_map(SourceRecord::from_raw)
             .filter(|source| source.source.is_file())
             .collect();
-        remove_orphan_uploads(&uploads, &registry)?;
+        tidy_uploads(&uploads, &registry)?;
 
         let shared = Arc::new_cyclic(|weak: &Weak<Shared>| {
             let weak = weak.clone();

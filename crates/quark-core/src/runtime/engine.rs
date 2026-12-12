@@ -17,9 +17,9 @@ use super::dirs::{
     Dirs, EngineSpill, configure_engine_spill, duckdb_config, lock_down_dirs, lock_down_paths,
 };
 use super::mount::workbook::open_node as workbook_node;
-use super::mount::{ViewInfo, attach_cache, database_paths, import_job, mark_cache_view};
+use super::mount::{ViewInfo, attach_cache, import_job, mark_cache_view, source_file};
 use super::pool::{ReaderPool, reader_count};
-use super::registry::SourceRecord;
+use super::registry::{SourceRecord, upload_files};
 use crate::shared::sql::{quote_ident, scan_expression};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,12 +53,15 @@ pub struct Engine {
     pub(crate) volatile: OnceLock<HashSet<String>>,
     /// Every file this engine reads, so a response is only reused while none of them changed.
     pub(crate) source_files: Vec<PathBuf>,
+    /// Which of `source_files` are uploads, sealed on arrival.
+    pub(crate) uploads: HashSet<PathBuf>,
     #[doc(hidden)]
     pub counters: Counters,
     /// Tickets of the queries running now, with the handle that interrupts each one's reader.
     pub(crate) active: Mutex<HashMap<u64, Arc<InterruptHandle>>>,
     pub(crate) next_ticket: AtomicU64,
-    /// Cache files that were ready when this workspace opened, so its allow-list covers them.
+    /// Cache files that were ready when this workspace opened; each mount attaches a hard link
+    /// to one in the engine's own spill folder (T10a), so the allow-list names none of them.
     pub(crate) caches: HashMap<ColumnarKey, PathBuf>,
     /// The cache folder, where a workspace imports a workbook that has no cache yet.
     pub(crate) cache_dir: PathBuf,
@@ -88,6 +91,7 @@ impl Engine {
             responses: Mutex::new(ResponseCache::default()),
             volatile: OnceLock::new(),
             source_files: Vec::new(),
+            uploads: HashSet::new(),
             counters: Counters::default(),
             active: Mutex::new(HashMap::new()),
             next_ticket: AtomicU64::new(0),
@@ -135,31 +139,41 @@ impl Engine {
             .map(|ext| ext.to_string_lossy().to_ascii_lowercase());
         let (conn, spill) = match extension.as_deref() {
             Some("duckdb" | "db") => {
+                // An upload opens through its link, so its `.wal` could only land in the engine's
+                // own links folder. DuckDB allows the main file and its logs by itself.
+                let spill = EngineSpill::create(dirs)?;
+                let file = source_file(source, spill.links())?;
                 let config = duckdb_config()?.access_mode(AccessMode::ReadOnly)?;
-                let conn = Connection::open_with_flags(&source.source, config)
+                let conn = Connection::open_with_flags(&file, config)
                     .context("could not open database")?;
-                let spill = configure_engine_spill(&conn, dirs)?;
+                spill.serve(&conn)?;
                 lock_down_dirs(&conn, &[])?;
                 (conn, spill)
             }
             Some("xlsx") => workbook_node(source, dirs)?,
             _ => {
-                let path = source.source.to_string_lossy();
-                let Some(scan) = scan_expression(&path) else {
+                if scan_expression(&source.source.to_string_lossy()).is_none() {
                     bail!("unsupported file type");
-                };
+                }
                 let conn = Connection::open_in_memory_with_flags(duckdb_config()?)?;
                 let spill = configure_engine_spill(&conn, dirs)?;
                 let name = quote_ident(source.dataset_name.as_deref().unwrap_or("data"));
-                // SEC-5: the node may read its own file and cache, never a sibling upload.
-                let mut allowed = vec![path.to_string()];
+                // SEC-5: the node lists only the file it scans: a user's own, or its link to an
+                // upload. A cache it reads through a link in its spill folder, which needs no entry.
+                let mut allowed = Vec::new();
                 let origin = match import_job(source).filter(|job| job.key.is_ready(&dirs.cache)) {
                     Some(job) => {
                         let file = job.key.final_path(&dirs.cache);
-                        allowed.extend(database_paths(&file));
-                        attach_cache(&conn, &job.key, &file).context("could not read cache")?
+                        attach_cache(&conn, &job.key, &file, spill.path())
+                            .context("could not read cache")?
                     }
-                    None => scan,
+                    None => {
+                        let file = source_file(source, spill.links())?;
+                        let path = file.to_string_lossy().into_owned();
+                        let scan = scan_expression(&path).context("unsupported file type")?;
+                        allowed.push(path);
+                        scan
+                    }
                 };
                 conn.execute_batch(&format!("CREATE VIEW {name} AS SELECT * FROM {origin}"))
                     .context("could not read source")?;
@@ -174,6 +188,7 @@ impl Engine {
         let mut engine = Engine::new(kind, conn)?;
         engine.hold_spill(spill);
         engine.source_files = source_files(std::slice::from_ref(source));
+        engine.uploads = upload_files([source]);
         Ok(engine)
     }
 }
@@ -189,4 +204,4 @@ impl Drop for Engine {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

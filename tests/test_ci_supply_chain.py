@@ -223,7 +223,7 @@ def test_null_fractions_guard_rejects_missing_step_or_env(monkeypatch, removed):
 
 
 def test_width_ratios_run_only_on_macos_core():
-    # One step runs every SPL-13, SPL-21 and SPL-22 width case (`*_the_same_at_8_and_52_columns`, L88).
+    # One step runs every SPL-13, SPL-21, SPL-22 and SPL-24 width case (`*_the_same_at_8_and_52_columns`, L88).
     jobs = yaml.safe_load(read(CI_YML))["jobs"]
     steps = [step for step in jobs["core"]["steps"]
              if step.get("env", {}).get("QUARK_PERF_WIDTH") == "ratio"]
@@ -240,7 +240,7 @@ def test_width_ratios_run_only_on_macos_core():
         for path in (ROOT / "crates/quark-core/tests/perf_acceptance").glob("*.rs")
         for name in re.findall(r"(?m)^fn (\w*the_same_at_8_and_52_columns)\(", read(path))
     ]
-    assert len(cases) >= 8, f"CI filter must match all eight width cases; found {cases}"
+    assert len(cases) >= 11, f"CI filter must match all eleven width cases; found {cases}"
 
 
 @pytest.mark.parametrize("renamed", ["cell_edits.rs", "all"])

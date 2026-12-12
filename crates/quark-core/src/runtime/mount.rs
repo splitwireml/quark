@@ -8,18 +8,24 @@ use anyhow::anyhow;
 use duckdb::Connection;
 use serde::Serialize;
 
+use self::attach::attach_alias;
+use self::attach::read_path;
+pub(crate) use self::attach::{attach_cache, source_file};
 use self::datasets::attached_datasets;
 pub(crate) use self::datasets::mark_cache_view;
 use self::workbook::is_workbook;
 use crate::relation::describe::{DatasetInfo, describe};
 use crate::runtime::cache::columnar_key::{ColumnarJob, ColumnarKey};
 use crate::runtime::cache::responses::source_files;
-use crate::runtime::dirs::{Dirs, configure_engine_spill, duckdb_config, lock_down_paths};
+use crate::runtime::dirs::{
+    Dirs, EngineSpill, configure_engine_spill, duckdb_config, lock_down_paths,
+};
 use crate::runtime::engine::{Engine, EngineKind};
-use crate::runtime::registry::{ProjectRecord, SourceRecord};
+use crate::runtime::registry::{ProjectRecord, SourceRecord, upload_files};
 use crate::shared::ids::{database_alias, dataset_id, source_schema, view_id};
 use crate::shared::sql::{quote_ident, scan_expression, sql_string};
 
+mod attach;
 mod datasets;
 pub(crate) mod workbook;
 
@@ -71,26 +77,6 @@ pub(crate) fn import_job(source: &SourceRecord) -> Option<ColumnarJob> {
     })
 }
 
-/// Attaches a cache file read-only and returns the relation that reads its table.
-/// Two sources over the same file share one cache, so a repeated attach is a no-op.
-pub(crate) fn attach_cache(
-    conn: &Connection,
-    key: &ColumnarKey,
-    file: &Path,
-) -> duckdb::Result<String> {
-    Ok(format!("{}.main.data", attach_alias(conn, key, file)?))
-}
-
-/// Like `attach_cache`, but returns the quoted alias of the attached cache file.
-fn attach_alias(conn: &Connection, key: &ColumnarKey, file: &Path) -> duckdb::Result<String> {
-    let alias = quote_ident(&format!("cache_{}", &key.as_str()[..16]));
-    conn.execute_batch(&format!(
-        "ATTACH IF NOT EXISTS {} AS {alias} (READ_ONLY)",
-        sql_string(&file.to_string_lossy())
-    ))?;
-    Ok(alias)
-}
-
 /// A database file and its write-ahead log, which DuckDB looks for when attaching.
 pub(crate) fn database_paths(file: &Path) -> [String; 2] {
     let path = file.to_string_lossy().into_owned();
@@ -109,17 +95,18 @@ impl Engine {
         let mut paths = Vec::with_capacity(sources.len());
         let mut caches = HashMap::new();
         for source in sources {
-            if is_database(&source.source) {
-                paths.extend(database_paths(&source.source));
+            // An upload is listed by its link in the links folder, a user's own file in place.
+            // Caches need no entry: they are read through links in the spill folder.
+            let file = read_path(source, spill.links())?;
+            if is_database(&file) {
+                paths.extend(database_paths(&file));
             } else {
-                paths.push(source.source.to_string_lossy().into_owned());
-                paths.extend(workbook::allowed_paths(source, &dirs.cache));
+                paths.push(file.to_string_lossy().into_owned());
             }
             if let Some(job) = import_job(source)
                 && job.key.is_ready(&dirs.cache)
             {
                 let file = job.key.final_path(&dirs.cache);
-                paths.extend(database_paths(&file));
                 caches.insert(job.key, file);
             }
         }
@@ -134,6 +121,7 @@ impl Engine {
         engine.caches = caches;
         engine.cache_dir.clone_from(&dirs.cache);
         engine.source_files = source_files(sources);
+        engine.uploads = upload_files(sources);
         Ok(engine)
     }
 
@@ -147,12 +135,17 @@ impl Engine {
         if let Some(views) = primary.mounted.get(&source.id) {
             return Ok(views.clone());
         }
+        let spill = self
+            .spill
+            .as_ref()
+            .ok_or_else(|| anyhow!("the workspace has no spill folder"))?;
         let views = mount_source(
             &primary.conn,
             project,
             source,
             &self.caches,
             &self.cache_dir,
+            spill,
         )?;
         primary.mounted.insert(source.id.clone(), views.clone());
         Ok(views)
@@ -165,16 +158,18 @@ fn mount_source(
     source: &SourceRecord,
     caches: &HashMap<ColumnarKey, PathBuf>,
     cache_dir: &Path,
+    folders: &EngineSpill,
 ) -> anyhow::Result<Vec<ViewInfo>> {
+    let spill = folders.path();
     if is_workbook(&source.source) {
-        return workbook::mount(conn, project, source, cache_dir);
+        return workbook::mount(conn, project, source, cache_dir, spill);
     }
-    let path = source.source.to_string_lossy();
     if is_database(&source.source) {
         let alias = database_alias(&source.id);
+        let file = source_file(source, folders.links())?;
         conn.execute_batch(&format!(
             "ATTACH {} AS {} (READ_ONLY)",
-            sql_string(&path),
+            sql_string(&file.to_string_lossy()),
             quote_ident(&alias)
         ))?;
         attached_datasets(conn, &alias)?
@@ -190,14 +185,14 @@ fn mount_source(
             })
             .collect()
     } else {
-        let scan = scan_expression(&path).ok_or_else(|| anyhow!("unsupported file type"))?;
         let job = import_job(source);
         let cached = job
             .as_ref()
             .and_then(|job| caches.get(&job.key).map(|file| (&job.key, file)));
         let origin = match cached {
-            Some((key, file)) => attach_cache(conn, key, file)?,
-            None => scan,
+            Some((key, file)) => attach_cache(conn, key, file, spill)?,
+            None => scan_expression(&source_file(source, folders.links())?.to_string_lossy())
+                .ok_or_else(|| anyhow!("unsupported file type"))?,
         };
         let name = source.dataset_name.as_deref().unwrap_or("data");
         let item = DatasetInfo {

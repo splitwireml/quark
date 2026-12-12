@@ -3,7 +3,7 @@
 use duckdb::Connection;
 use serde_json::Value;
 
-use super::describe::{datasets, describe};
+use super::describe::{SHEET_VIEW, datasets, describe};
 use super::guard::parse_select;
 use crate::error::{ApiError, ApiResult};
 use crate::shared::columns::ColumnMeta;
@@ -22,7 +22,7 @@ pub(crate) struct Resolved {
     pub(crate) table: String,
     pub(crate) display_table: String,
     pub(crate) columns: Vec<ColumnMeta>,
-    /// Table or cached projection carrying physical rowids for dedupe or sorts.
+    /// Table or cached projection carrying physical rowids for dedupe, sorts or filters.
     pub(crate) rowid_table: Option<String>,
     /// Parameters for placeholders inside `table`, bound before the filters'.
     pub(crate) lead: Vec<Value>,
@@ -46,7 +46,7 @@ pub(crate) fn describe_error(error: duckdb::Error) -> ApiError {
 }
 
 pub(crate) fn resolve(conn: &Connection, target: &Target) -> ApiResult<Resolved> {
-    resolve_query(conn, target, false, false)
+    resolve_query(conn, target, false, false, false)
 }
 
 pub(crate) fn resolve_query(
@@ -54,6 +54,7 @@ pub(crate) fn resolve_query(
     target: &Target,
     dedupe: bool,
     sorted: bool,
+    filtered: bool,
 ) -> ApiResult<Resolved> {
     match target {
         Target::Dataset(id) => {
@@ -65,14 +66,16 @@ pub(crate) fn resolve_query(
             let table = format!("{}.{}", quote_ident(&item.schema), quote_ident(&item.name));
             let columns = describe(conn, &table, &[]).map_err(internal)?;
             // A real column named rowid shadows DuckDB's physical row id.
-            let rowid_table = if (dedupe || sorted)
+            let rowid_table = if (dedupe || sorted || filtered)
                 && !columns
                     .iter()
                     .any(|meta| meta.name.eq_ignore_ascii_case("rowid"))
             {
                 match item.kind.as_str() {
                     "VIEW" => cache_table(conn, &item.schema, &item.name)?,
-                    "TABLE" if !dedupe => Some(table.clone()),
+                    "TABLE" if !dedupe && sorted => {
+                        Some(sheet_table(conn, &item.schema, &item.name)?.unwrap_or(table.clone()))
+                    }
                     _ => None,
                 }
             } else {
@@ -101,7 +104,7 @@ pub(crate) fn resolve_query(
                 plain_sql: Some(sql.clone()),
                 error_prefix: "Invalid SQL query: ",
             };
-            if (dedupe || sorted)
+            if (dedupe || sorted || filtered)
                 && !resolved
                     .columns
                     .iter()
@@ -115,21 +118,44 @@ pub(crate) fn resolve_query(
 }
 
 fn cache_table(conn: &Connection, schema: &str, name: &str) -> ApiResult<Option<String>> {
+    Ok(
+        cache_hash(conn, schema, name, "quark:columnar:", ".main.data")?
+            .map(|hash| format!("\"cache_{hash}\".main.data")),
+    )
+}
+
+/// The cache table behind a workbook node's sheet view, whose rowids are the sheet's positions.
+fn sheet_table(conn: &Connection, schema: &str, name: &str) -> ApiResult<Option<String>> {
+    Ok(cache_hash(conn, schema, name, SHEET_VIEW, "")?
+        .map(|hash| format!("\"cache_{hash}\".main.{}", quote_ident(name))))
+}
+
+/// The hash of the attached cache a view of the engine's own database reads, from the comment
+/// Quark gave it: `<prefix>"cache_<hash>"<suffix>`.
+fn cache_hash(
+    conn: &Connection,
+    schema: &str,
+    name: &str,
+    prefix: &str,
+    suffix: &str,
+) -> ApiResult<Option<String>> {
     let comment: Option<String> = conn
         .query_row(
             "SELECT max(v.comment) FROM duckdb_views() v JOIN duckdb_databases() d \
-             ON v.comment = 'quark:columnar:\"' || d.database_name || '\".main.data' \
+             ON v.comment = ? || '\"' || d.database_name || '\"' || ? \
              WHERE v.database_name = current_database() AND v.schema_name = ? AND v.view_name = ?",
-            [schema, name],
+            [prefix, suffix, schema, name],
             |row| row.get(0),
         )
         .map_err(internal)?;
     Ok(comment.and_then(|comment| {
         let hash = comment
-            .strip_prefix("quark:columnar:\"cache_")?
-            .strip_suffix("\".main.data")?;
+            .strip_prefix(prefix)?
+            .strip_prefix("\"cache_")?
+            .strip_suffix(suffix)?
+            .strip_suffix('"')?;
         (hash.len() == 16 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()))
-            .then(|| format!("\"cache_{hash}\".main.data"))
+            .then(|| hash.to_owned())
     }))
 }
 

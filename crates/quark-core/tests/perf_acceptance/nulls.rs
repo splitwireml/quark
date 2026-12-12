@@ -14,7 +14,7 @@ use super::*;
 const WIDTH_RUNS: usize = 7;
 
 /// The 8- and 52-column medians of `run` over the NULL fixture's pair of sources.
-fn interleaved_nulls(mut run: impl FnMut(&Source) -> Duration) -> (Duration, Duration) {
+pub(super) fn interleaved_nulls(mut run: impl FnMut(&Source) -> Duration) -> (Duration, Duration) {
     let [narrow, wide] = null_sources();
     run(narrow);
     run(wide);

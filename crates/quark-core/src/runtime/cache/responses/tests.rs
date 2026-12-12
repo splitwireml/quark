@@ -266,3 +266,52 @@ fn least_recently_used_entry_goes_at_128() {
     counter.ask(&engine, &plain(), &json!({"n": 0}));
     assert_eq!(counter.calls(), 130);
 }
+
+/// Ledger L126, P3-2: every engine that opens or drops a link to an upload changes the upload's
+/// ctime. The upload is sealed, so its fingerprint leaves ctime out and the node keeps its
+/// cached response. A user's own file keeps ctime: a change to it alone still misses.
+#[test]
+fn a_second_engine_over_an_upload_keeps_the_cached_response() {
+    let root = tempfile::tempdir().unwrap();
+    let dirs = dirs_in(root.path());
+    fs::create_dir_all(dirs.uploads()).unwrap();
+    let file = dirs.uploads().join("u1.csv");
+    fs::write(&file, "a\n1\n").unwrap();
+    let record = SourceRecord {
+        id: "u1".to_owned(),
+        name: "u1".to_owned(),
+        kind: "upload".to_owned(),
+        source: file.clone(),
+        project_id: None,
+        dataset_name: Some("data".to_owned()),
+        sheets: None,
+    };
+    let engine = Engine::open_node(&record, &dirs).unwrap();
+    let counter = Counter::new();
+    counter.ask(&engine, &plain(), &json!({"column": "a"}));
+
+    let second = Engine::open_node(&record, &dirs).unwrap();
+    counter.ask(&engine, &plain(), &json!({"column": "a"}));
+    drop(second);
+    counter.ask(&engine, &plain(), &json!({"column": "a"}));
+
+    assert_eq!(counter.calls(), 1);
+    if !cfg!(unix) {
+        return; // Elsewhere no fingerprint has a ctime.
+    }
+
+    let own = csv_engine(root.path(), "a\n1\n");
+    let counter = Counter::new();
+    counter.ask(&own, &plain(), &json!({"column": "a"}));
+    let own_file = root.path().join("x.csv");
+    let mut permissions = fs::metadata(&own_file).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&own_file, permissions).unwrap();
+    counter.ask(&own, &plain(), &json!({"column": "a"}));
+
+    assert_eq!(
+        counter.calls(),
+        2,
+        "a ctime-only change to a user's own file misses"
+    );
+}

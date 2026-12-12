@@ -107,7 +107,8 @@ fn flat_file_node_cannot_read_a_sibling_upload() {
     assert_permission_error(read_text(&guard.conn, &every_upload), "a glob over uploads");
 }
 
-/// SEC-5: a workbook node holds its sheets in memory, so it may read no upload at all.
+/// SEC-5: a workbook node reads its sheets from its attached cache, so it may read no upload at
+/// all.
 #[test]
 fn workbook_node_cannot_read_other_uploads() {
     let root = tempfile::tempdir().unwrap();

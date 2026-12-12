@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use duckdb::Connection;
 
 use super::datasets::sheet_datasets;
-use super::{ViewInfo, attach_alias, database_paths, mount_dataset};
+use super::{ViewInfo, attach_alias, mount_dataset};
+use crate::relation::describe::SHEET_VIEW;
 use crate::runtime::cache::columnar_key::ColumnarKey;
 use crate::runtime::cache::workbook::sheet_names;
 use crate::runtime::cache::workbook_import::{import_workbook, workbook_key};
@@ -13,7 +14,7 @@ use crate::runtime::dirs::{
     Dirs, EngineSpill, configure_engine_spill, duckdb_config, lock_down_dirs,
 };
 use crate::runtime::registry::{ProjectRecord, SourceRecord};
-use crate::shared::sql::quote_ident;
+use crate::shared::sql::{quote_ident, sql_string};
 
 pub(crate) fn is_workbook(path: &Path) -> bool {
     path.extension()
@@ -40,20 +41,18 @@ fn ready_cache(
     Ok((key, file, sheets))
 }
 
-/// The cache file and its log, which a workspace must allow before it can attach them.
-pub(super) fn allowed_paths(source: &SourceRecord, cache_dir: &Path) -> Vec<String> {
+/// The workbook's cache key, without importing it or opening an engine.
+pub(crate) fn cache_key(source: &SourceRecord) -> Option<ColumnarKey> {
     if !is_workbook(&source.source) {
-        return Vec::new();
+        return None;
     }
     sheets_of(source)
         .ok()
         .and_then(|sheets| workbook_key(&source.source, &sheets).ok())
-        .map(|key| database_paths(&key.final_path(cache_dir)).into())
-        .unwrap_or_default()
 }
 
-/// Opens a workbook node: every sheet copied from the cache into a table of its own, with the
-/// engine's own spill folder.
+/// Opens a workbook node: each sheet a view in `main` over the cache, attached read-only through
+/// a link in the engine's own spill folder (SPL-24 T10), so no sheet is copied into memory.
 pub(crate) fn open_node(
     source: &SourceRecord,
     dirs: &Dirs,
@@ -61,29 +60,32 @@ pub(crate) fn open_node(
     let (key, file, sheets) = ready_cache(source, &dirs.cache)?;
     let conn = Connection::open_in_memory_with_flags(duckdb_config()?)?;
     let spill = configure_engine_spill(&conn, dirs)?;
-    let alias = attach_alias(&conn, &key, &file)?;
+    let alias = attach_alias(&conn, &key, &file, spill.path())?;
     for sheet in &sheets {
         let table = quote_ident(sheet);
         conn.execute_batch(&format!(
-            "CREATE TABLE main.{table} AS SELECT * FROM {alias}.main.{table}"
+            "CREATE VIEW main.{table} AS SELECT * FROM {alias}.main.{table}; \
+             COMMENT ON VIEW main.{table} IS {}",
+            sql_string(&format!("{SHEET_VIEW}{alias}"))
         ))?;
     }
-    conn.execute_batch(&format!("DETACH {alias}"))?;
-    // SEC-5: the sheets are in memory now, so the node needs no file at all.
+    // SEC-5: the node reads only the cache it attached above, through its private link. The
+    // link is sealed like the cache (ledger L122), so the list stays empty.
     lock_down_dirs(&conn, &[])?;
     Ok((conn, spill))
 }
 
-/// Attaches the workbook's typed cache and returns the quoted origin of `sheet` in it, with the
-/// cache file a workspace must also allow along with its log.
+/// Attaches the workbook's typed cache through a link in `spill` and returns the quoted origin
+/// of `sheet` in it, with the cache file.
 pub(crate) fn attach_sheet(
     conn: &Connection,
     source: &SourceRecord,
     sheet: &str,
     cache_dir: &Path,
+    spill: &Path,
 ) -> anyhow::Result<(String, PathBuf)> {
     let (key, file, _) = ready_cache(source, cache_dir)?;
-    let alias = attach_alias(conn, &key, &file)?;
+    let alias = attach_alias(conn, &key, &file, spill)?;
     Ok((format!("{alias}.main.{}", quote_ident(sheet)), file))
 }
 
@@ -93,9 +95,10 @@ pub(super) fn mount(
     project: &ProjectRecord,
     source: &SourceRecord,
     cache_dir: &Path,
+    spill: &Path,
 ) -> anyhow::Result<Vec<ViewInfo>> {
     let (key, file, sheets) = ready_cache(source, cache_dir)?;
-    let alias = attach_alias(conn, &key, &file)?;
+    let alias = attach_alias(conn, &key, &file, spill)?;
     sheet_datasets(&sheets)
         .iter()
         .map(|item| {

@@ -155,5 +155,16 @@ impl SourceRecord {
     }
 }
 
+/// The files of `sources` that are uploads, sealed on arrival.
+pub(crate) fn upload_files<'a>(
+    sources: impl IntoIterator<Item = &'a SourceRecord>,
+) -> HashSet<PathBuf> {
+    sources
+        .into_iter()
+        .filter(|source| source.kind == "upload")
+        .map(|source| source.source.clone())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests;
