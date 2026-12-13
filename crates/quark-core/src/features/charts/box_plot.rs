@@ -61,8 +61,10 @@ fn box_sql(relation: &Relation, value: &str, group: Option<&str>) -> String {
         "WITH base AS (SELECT {label} AS label, {field} AS val FROM {source} WHERE {label_filter}{finite}), \
          top AS (SELECT label FROM base GROUP BY label ORDER BY count(*) DESC, label LIMIT {BOX_GROUP_LIMIT}), \
          kept AS (SELECT label, val FROM base WHERE label IN (SELECT label FROM top)), \
-         summary AS (SELECT label, quantile_cont(val, 0.25) AS p25, quantile_cont(val, 0.5) AS median, \
-                            quantile_cont(val, 0.75) AS p75, count(*) AS n FROM kept GROUP BY label) \
+         quantiles AS (SELECT label, quantile_cont(val, [0.25, 0.5, 0.75]) AS quartiles, \
+                             count(*) AS n FROM kept GROUP BY label), \
+         summary AS (SELECT label, quartiles[1] AS p25, quartiles[2] AS median, \
+                            quartiles[3] AS p75, n FROM quantiles) \
          SELECT s.label, s.p25, s.median, s.p75, \
                 min(k.val) FILTER (WHERE k.val >= s.p25 - 1.5 * (s.p75 - s.p25)) AS whisker_low, \
                 max(k.val) FILTER (WHERE k.val <= s.p75 + 1.5 * (s.p75 - s.p25)) AS whisker_high, \

@@ -10,6 +10,7 @@ use rust_xlsxwriter::{ExcelDateTime, Format, Workbook, Worksheet};
 
 mod budget;
 mod threshold;
+mod two_phase;
 
 fn strings(sheet: &mut Worksheet, column: u16, values: &[&str]) {
     for (row, value) in (0u32..).zip(values) {

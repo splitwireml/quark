@@ -193,11 +193,17 @@ impl Engine {
 
     /// The fingerprint of every source file, or `None` when one of them has gone missing.
     /// A write-ahead log that does not exist is normal and fingerprints as absent.
+    /// An upload's leaves out ctime: it is sealed, so it can't change in place, and every link
+    /// an engine makes or drops to it changes its ctime (ledger L126, P3-2).
     fn source_fingerprints(&self) -> Option<Vec<Option<Fingerprint>>> {
         self.source_files
             .iter()
             .map(|path| match fingerprint(path) {
                 None if path.extension().is_some_and(|ext| ext == "wal") => Some(None),
+                Some(mut print) if self.uploads.contains(path) => {
+                    print.changed_ns = 0;
+                    Some(Some(print))
+                }
                 print => print.map(Some),
             })
             .collect()

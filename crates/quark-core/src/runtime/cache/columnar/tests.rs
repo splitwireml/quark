@@ -1,6 +1,7 @@
 //! Tests for the columnar worker: imports, eviction, failures and shutdown.
 
 use super::*;
+use crate::runtime::state::fixtures::set_modified_time;
 use crate::shared::sql::scan_expression;
 use std::fs::File;
 use std::time::{Duration, Instant, SystemTime};
@@ -77,7 +78,7 @@ fn import_matches_live_view() {
     worker.shutdown();
     assert!(key.is_ready(&cache));
     assert!(!key.partial_path(&cache).exists());
-    let cached = Connection::open(key.final_path(&cache)).unwrap();
+    let cached = open_sealed(&key.final_path(&cache));
     let live = Connection::open_in_memory().unwrap();
     assert_eq!(snapshot(&cached, "data"), snapshot(&live, &scan));
 }
@@ -100,7 +101,7 @@ fn leftover_partial_is_ignored() {
     assert_eq!(ready.recv_timeout(WAIT).unwrap(), "a.csv");
     worker.shutdown();
     assert!(!partial.exists());
-    let cached = Connection::open(key.final_path(&cache)).unwrap();
+    let cached = open_sealed(&key.final_path(&cache));
     let count: i64 = cached
         .query_row("SELECT count(*) FROM data", [], |row| row.get(0))
         .unwrap();
@@ -306,4 +307,77 @@ fn shutdown_between_statements_still_stops_the_import() {
     assert!(!key.is_ready(&cache));
     assert!(!key.partial_path(&cache).exists());
     assert!(ready.try_recv().is_err());
+}
+
+/// T10a (ledger L120): however a published cache is sealed against engines, the app must still
+/// mark it as used, or eviction drops the wrong file first.
+#[test]
+fn a_published_cache_can_still_be_marked_as_used() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join("cache");
+    let (mut worker, ready) = start(&cache);
+    let job = job(dir.path(), "a.csv", "a\n1\n");
+    let key = job.key.clone();
+    worker.enqueue(job);
+    assert_eq!(ready.recv_timeout(WAIT).unwrap(), "a.csv");
+    worker.shutdown();
+    let file = key.final_path(&cache);
+    let day = Duration::from_secs(86_400);
+    let old = SystemTime::now() - 3 * day;
+    set_modified_time(&file, old);
+
+    key.touch(&cache);
+
+    let modified = fs::metadata(&file).unwrap().modified().unwrap();
+    assert!(modified > old + day, "touch left the file marked as unused");
+}
+
+/// T10a (ledger L120): however a published cache is sealed against engines, eviction still
+/// deletes it, and the same key imports again and reads.
+#[test]
+fn a_published_cache_is_evicted_and_imported_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join("cache");
+    let (mut worker, ready) = start(&cache);
+    let first = job(dir.path(), "a.csv", "a\n1\n");
+    let key = first.key.clone();
+    let (source_path, scan_expression) = (first.source_path.clone(), first.scan_expression.clone());
+    worker.enqueue(first);
+    assert_eq!(ready.recv_timeout(WAIT).unwrap(), "a.csv");
+    worker.enqueue(job(dir.path(), "b.csv", "a\n2\n"));
+    assert_eq!(ready.recv_timeout(WAIT).unwrap(), "b.csv");
+    worker.shutdown();
+    let old = SystemTime::now() - Duration::from_secs(86_400);
+    set_modified_time(&key.final_path(&cache), old);
+
+    let (mut worker, ready) = start_with_cap(&cache, 0);
+    assert!(
+        !key.is_ready(&cache),
+        "startup evicts the least recent cache"
+    );
+    worker.enqueue(ColumnarJob {
+        source_id: "a.csv".to_owned(),
+        key: key.clone(),
+        source_path,
+        scan_expression,
+    });
+    assert_eq!(ready.recv_timeout(WAIT).unwrap(), "a.csv");
+    worker.shutdown();
+
+    let conn = Connection::open_in_memory().unwrap();
+    let path = key.final_path(&cache).to_string_lossy().replace('\'', "''");
+    conn.execute_batch(&format!("ATTACH '{path}' AS c (READ_ONLY)"))
+        .unwrap();
+    let rows: i64 = conn
+        .query_row("SELECT count(*) FROM c.main.data", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(rows, 1);
+}
+
+/// Opens a published cache the only way it can be opened: read-only, since it is sealed (T10a).
+fn open_sealed(file: &Path) -> Connection {
+    let config = duckdb::Config::default()
+        .access_mode(duckdb::AccessMode::ReadOnly)
+        .unwrap();
+    Connection::open_with_flags(file, config).unwrap()
 }

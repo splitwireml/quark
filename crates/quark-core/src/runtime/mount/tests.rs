@@ -203,8 +203,8 @@ fn workspace_allow_list_is_exact() {
         source: database.clone(),
         ..record(&database, None)
     };
-    let key = build_cache(&flat, root.path());
-    let cache = key.final_path(&dirs_in(root.path()).cache);
+    // The ready cache is not listed: engines attach it through a link in their spill folder (T10a).
+    build_cache(&flat, root.path());
     let relative = |file: &str| {
         let name = root.path().file_name().unwrap().to_str().unwrap();
         let file = file.replace('\\', "/");
@@ -214,8 +214,6 @@ fn workspace_allow_list_is_exact() {
         flat.source.to_string_lossy().into_owned(),
         database.to_string_lossy().into_owned(),
         format!("{}.wal", database.display()),
-        cache.to_string_lossy().into_owned(),
-        format!("{}.wal", cache.display()),
     ]
     .iter()
     .map(|file| relative(file))

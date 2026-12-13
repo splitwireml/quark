@@ -216,7 +216,9 @@ fn python_decimal_str(plain: &str) -> String {
 mod csv;
 mod nested;
 
-pub use csv::{csv_line, csv_text};
+#[cfg(test)]
+pub use csv::csv_line;
+pub use csv::csv_text;
 
 #[cfg(test)]
 mod tests;

@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::error::{ApiError, ApiResult};
 use crate::runtime::engine::Engine;
 use crate::runtime::files::{remove_cache_files, remove_with_retry};
-use crate::runtime::mount::import_job;
+use crate::runtime::mount::{import_job, workbook};
 use crate::runtime::registry::{DEFAULT_PROJECT_ID, RawRecord, SourceRecord, save_registry};
 use crate::runtime::state::{AppState, open_failed, registry_not_saved};
 
@@ -78,13 +78,17 @@ impl AppState {
                 .position(|source| source.id == node_id && source.project() == project_id)
                 .ok_or_else(|| ApiError::not_found("Node not found"))?;
             let source = catalog.sources.remove(index);
-            let engines = [
-                catalog.engines.remove(node_id),
-                catalog.engines.remove(&workspace_id),
-            ];
+            let engines = (
+                [
+                    catalog.engines.remove(node_id),
+                    catalog.engines.remove(&workspace_id),
+                ],
+                // A kept join over the file would pin it and keep serving its rows (L126 P3-1).
+                catalog.joins.remove_reading(&source.source),
+            );
             // Sources over the same file share one cache file: it stays while any of them is left.
-            let cache = import_job(&source)
-                .map(|job| job.key)
+            let cache = workbook::cache_key(&source)
+                .or_else(|| import_job(&source).map(|job| job.key))
                 .filter(|key| !catalog.uses_cache(key));
             (source, engines, cache)
         };

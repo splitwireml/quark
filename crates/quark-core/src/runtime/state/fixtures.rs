@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{Value, json};
 
@@ -74,6 +74,21 @@ pub(crate) fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
         assert!(Instant::now() < deadline, "timed out waiting for {what}");
         thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Rewinds a file's mtime the way `ColumnarKey::touch` writes it, so a file DuckDB holds open
+/// stays reachable on Windows.
+pub(crate) fn set_modified_time(path: &Path, time: SystemTime) {
+    let mut options = fs::File::options();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        options.access_mode(0x0100); // FILE_WRITE_ATTRIBUTES
+    }
+    // A published cache is sealed read-only (T10a); its owner may still set its times.
+    #[cfg(not(windows))]
+    options.read(true);
+    options.open(path).unwrap().set_modified(time).unwrap();
 }
 
 pub(crate) fn cache_files(dirs: &Dirs) -> Vec<PathBuf> {

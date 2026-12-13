@@ -136,7 +136,11 @@ pub fn write_export(
     if format == ExportFormat::Csv {
         let (guard, file) = ExportFile::create(dir, ".csv")?;
         read_to_end(engine, |conn| {
-            write_csv(conn, sheet, &mut BufWriter::new(file))
+            write_csv(
+                conn,
+                sheet,
+                &mut BufWriter::with_capacity(1024 * 1024, file),
+            )
         })?;
         return Ok(guard);
     }

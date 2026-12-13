@@ -6,7 +6,12 @@
 // `dedupe.rs` the dedupe width cases and `dedupe_parity.rs` the rowid parity check (SPL-13), and
 // `sorted.rs` the width case for a sort with ties (SPL-21), `macros.rs` the macro formula cases and
 // `spl22_baseline.rs` the record-only SPL-22 baselines, `cell_edits.rs` the cell-edit cases (SPL-22),
-// and `nulls.rs` the NULL-fixture page case (SPL-22 T3).
+// and `nulls.rs` the NULL-fixture page case (SPL-22 T3); `sorted.rs` also holds the plain sorted-page
+// width cases (SPL-24 T1), `filtered.rs` the late rowid fetch cases (SPL-24 T2), and
+// `quantiles.rs` the one-quantile-list stats and box chart caps (SPL-24 T3), and `xlsx_level.rs`
+// the XLSX export cap at zip level 3 (SPL-24 T4), and `workbook_measure.rs` the two-phase measure
+// caps (SPL-24 T5), and `csv_encode.rs` the CSV export cap with the buffered encoder (SPL-24 T6), and
+// `filtered_nulls.rs` the deferred fractions of filtered NULL-fixture pages (SPL-24 T9).
 // The width cases (`*_the_same_at_8_and_52_columns`) run once `QUARK_PERF_WIDTH` is set; see `widths`.
 // Every case takes `SERIAL` first, so the cases never time each other. The route cases drive the
 // router over one shared 2M-row CSV and assert the median of a few runs against the confirmed cap.
@@ -14,13 +19,19 @@
 #![allow(clippy::unwrap_used)]
 
 mod cell_edits;
+mod csv_encode;
 mod dedupe;
 mod dedupe_parity;
+mod filtered;
+mod filtered_nulls;
 mod macros;
 mod nulls;
+mod quantiles;
 mod routes;
 mod sorted;
 mod spl22_baseline;
+mod workbook_measure;
+mod xlsx_level;
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -414,7 +425,10 @@ fn widths() -> Option<Widths> {
 
 /// The steps that compare 52 columns with 8; in `ratio` mode only these keep their target.
 fn is_ratio(step: &str) -> bool {
-    step.ends_with("within 1.5x") || step.ends_with("relative width <=1.2x")
+    step.ends_with("within 1.5x")
+        || step.ends_with("within 2x")
+        || step.ends_with("within 4x")
+        || step.ends_with("relative width <=1.2x")
 }
 
 impl Table {

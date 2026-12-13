@@ -1,6 +1,6 @@
 //! SPL-23 batch 2b (ledger L47): the copies staging makes after calamine are bounded. A sheet is
-//! at most 16,384 columns wide (SEC-18, review P1-c), and the cell text one import stages has a
-//! budget (review N1).
+//! at most 4,096 columns wide (SPL-24 T8, ledger L105 Q2; it was Excel's 16,384 under SEC-18), and
+//! the cell text one import stages has a budget (review N1).
 
 use super::super::fixtures::workbook;
 use super::budget::saved;
@@ -32,21 +32,53 @@ fn a_sheet_wider_than_xfd_is_too_large() {
     assert_too_large(stage_rows(&two_cells("XFE1"), CELL_TEXT));
 }
 
-/// Staging 16,384 columns costs about 1.6 GB in DuckDB (SPL-24), so the exact width is pinned on
-/// `sheet_width` and the stage only shows that column `XFD` itself is read.
+/// Staging 16,384 columns costs about 1.6 GB in DuckDB and runs out of memory past 4,096 (SPL-24
+/// R7), so the width stops at 4,096 (ledger L105 Q2). A lone cell in `XFD` is one column wide, so
+/// column `XFD` itself still stages.
 #[test]
-fn the_width_stops_at_xfd_and_column_xfd_stages() {
-    assert_eq!(sheet_width(0, 16_383).unwrap(), 16_384);
+fn the_width_stops_at_4096_and_column_xfd_stages() {
+    assert_eq!(sheet_width(0, 4_095).unwrap(), 4_096);
+    assert_eq!(sheet_width(12_288, 16_383).unwrap(), 4_096);
     assert_eq!(sheet_width(7, 7).unwrap(), 1);
-    let error = sheet_width(0, 16_384).expect_err("one column past XFD");
-    assert!(
-        error.is::<WorkbookTooLarge>(),
-        "unexpected error: {error:#}"
-    );
+    for (first, last) in [(0, 4_096), (0, 16_383), (0, 16_384)] {
+        let error = sheet_width(first, last).expect_err("wider than 4,096 columns");
+        assert!(
+            error.is::<WorkbookTooLarge>(),
+            "unexpected error for {first}..={last}: {error:#}"
+        );
+    }
 
     let rows = "<row r=\"1\"><c r=\"XFD1\"><v>1</v></c></row>";
     let columns = stage_rows(rows, CELL_TEXT).expect("XFD is Excel's last column");
     assert_eq!(names(&columns), ["XFD1"]);
+}
+
+/// SPL-24 T8 (ledger L105 Q2): a sheet one column past the limit is a 422 that names the limit,
+/// and nothing is staged: no stage table is created.
+#[test]
+fn a_sheet_of_4097_columns_is_a_422_naming_the_limit_before_staging() {
+    let (_dir, path) = saved(&workbook("xl/", &two_cells("FAO1"), &[]));
+    let conn = Connection::open_in_memory().unwrap();
+    let mut left = CELL_TEXT;
+    let error = stage_sheet_within(&conn, &path, "Sheet1", "staged", &mut left, FLUSH_TEXT)
+        .expect_err("4,097 columns is past the limit");
+
+    let failure = crate::runtime::state::open_failed(&error);
+    assert_eq!(
+        failure.status(),
+        axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+        "{}",
+        failure.detail()
+    );
+    assert!(failure.detail().contains("4,096"), "{}", failure.detail());
+    assert!(failure.detail().contains("column"), "{}", failure.detail());
+    let tables: i64 = conn
+        .query_row("SELECT count(*) FROM duckdb_tables()", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(tables, 0, "the sheet was staged before it was refused");
+
+    let columns = stage_rows(&two_cells("FAN1"), CELL_TEXT).expect("4,096 columns stage");
+    assert_eq!(columns.len(), 4_096);
 }
 
 /// Seven letters overflow calamine's `u32` column arithmetic: a panic in debug, a wrap in release.

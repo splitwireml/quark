@@ -383,3 +383,5 @@ fn a_single_empty_field_is_written_as_quotes() {
     assert_eq!(line(&[Some("")]), "\"\"\r\n");
     assert_eq!(line(&[None, None]), ",\r\n");
 }
+
+mod buffered;

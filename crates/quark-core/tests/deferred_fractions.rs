@@ -1,5 +1,5 @@
 //! Deferred null fractions (SPL-22 T4, plan option 3b, ledger L83(b), L85 Q3).
-// A deduped page over a cached target keeps its null fractions inline while it keeps at most 100
+// A deduped, sorted or filtered page over a cached target keeps fractions inline at most 100
 // rows or the target has at most 100,000 rows. Past both bounds the page sends `null` for every
 // column the source has NULLs in, 0.0 for the NULL-free ones and the exact total, and the follow-up
 // (`run_null_fractions`) fills the pending ones. The fixture's `n` is a function of the dedupe key,
@@ -18,14 +18,14 @@ use quark_core::shared::ids::dataset_id;
 use serde_json::{Value, json};
 
 /// A cached View `main.t` of `rows` rows: `id` and `k` (i % 1000) have no NULLs; `k100` is
-/// i % 100; `n` is NULL for a quarter of the `k` groups and `n100` for a quarter of the `k100` ones.
+/// i % 100 and `grp` is i % 1000; `n` is NULL for a quarter of the `k` groups and `n100` for a quarter of the `k100` ones.
 fn engine(rows: u64) -> Engine {
     let conn = Connection::open_in_memory().unwrap();
     conn.execute_batch(&format!(
         r#"
         ATTACH ':memory:' AS "cache_0123456789abcdef";
         CREATE TABLE "cache_0123456789abcdef".main.data AS
-            SELECT i AS id, i % 1000 AS k, i % 100 AS k100,
+            SELECT i AS id, i % 1000 AS k, i % 100 AS k100, i % 1000 AS grp,
                    CASE WHEN (i % 1000) % 4 = 0 THEN NULL ELSE i % 1000 END AS n,
                    CASE WHEN (i % 100) % 4 = 0 THEN NULL ELSE i % 100 END AS n100
             FROM range({rows}) r(i);
@@ -202,17 +202,30 @@ fn deduped_page_of_a_target_of_at_most_100_000_rows_stays_inline() {
 }
 
 #[test]
-fn undeduped_filtered_page_stays_inline() {
-    // L85 Q3: only deduped pages defer; undeduped filtered pages are an SPL-24 lead.
+fn undeduped_filtered_page_defers_fractions_then_follow_up_matches_inline() {
+    // SPL-24 T2 extends T1's source profile and pending path to filtered cache pages.
     for target in targets() {
+        let small = engine(100_000);
         let engine = engine(150_000);
         let filtered = request(json!({
             "filters": [{"column": "id", "operator": "<", "value": 4000}],
         }));
         let body = page(&engine, &target, &filtered);
         assert_eq!(body["total_rows"], 4000, "{target:?}");
-        assert_eq!(fraction(&body, "n"), json!(0.25), "{target:?}");
+        assert_eq!(fraction(&body, "n"), Value::Null, "{target:?}");
+        assert_eq!(fraction(&body, "n100"), Value::Null, "{target:?}");
         assert_eq!(fraction(&body, "id"), json!(0.0), "{target:?}");
+        let exact = follow_up(&engine, &target, &filtered);
+        assert_eq!(exact["total_rows"], 4000, "{target:?}");
+        assert_eq!(fraction(&exact, "n"), json!(0.25), "{target:?}");
+        assert_eq!(fraction(&exact, "n100"), json!(0.25), "{target:?}");
+        let inline = page(&small, &target, &filtered);
+        assert_eq!(fractions(&exact), fractions(&inline), "{target:?}");
+        assert_eq!(
+            fractions(&page(&engine, &target, &filtered)),
+            fractions(&exact),
+            "{target:?}"
+        );
     }
 }
 
@@ -248,5 +261,53 @@ fn pending_source_nulls_can_resolve_to_zero_for_the_kept_rows() {
         let stats = follow_up(&engine, &target, &request);
         assert_eq!(stats["total_rows"], 750);
         assert_eq!(fraction(&stats, "n"), json!(0.0));
+    }
+}
+
+#[test]
+fn undeduped_sorted_page_defers_fractions_then_follow_up_matches_inline() {
+    for target in targets() {
+        let sorted = request(json!({
+            "filters": [{"column": "id", "operator": "<", "value": 4000}],
+            "sorts": [{"column": "grp", "direction": "asc"}],
+        }));
+        let large = engine(150_000);
+        let pending = page(&large, &target, &sorted);
+        assert_eq!(pending["total_rows"], 4000, "{target:?}");
+        for name in ["n", "n100"] {
+            assert_eq!(fraction(&pending, name), Value::Null, "{name} {target:?}");
+        }
+        for name in ["id", "k", "k100", "grp"] {
+            assert_eq!(fraction(&pending, name), json!(0.0), "{name} {target:?}");
+        }
+        let exact = follow_up(&large, &target, &sorted);
+        assert_eq!(exact["total_rows"], 4000, "{target:?}");
+        for name in ["n", "n100"] {
+            assert_eq!(fraction(&exact, name), json!(0.25), "{name} {target:?}");
+        }
+        let small = engine(100_000);
+        let inline = page(&small, &target, &sorted);
+        assert_eq!(exact["columns"], inline["columns"], "{target:?}");
+        assert_eq!(page(&large, &target, &sorted)["columns"], exact["columns"]);
+    }
+}
+
+#[test]
+fn undeduped_filtered_page_of_at_most_100_matches_stays_inline() {
+    // SPL-24 T9, L83's bound: 100 matches is measured inline; 101 is deferred.
+    for target in targets() {
+        let engine = engine(150_000);
+        let below = |bound: i64| {
+            request(json!({"filters": [{"column": "id", "operator": "<", "value": bound}]}))
+        };
+        let inline = page(&engine, &target, &below(100));
+        assert_eq!(inline["total_rows"], 100, "{target:?}");
+        for name in ["n", "n100"] {
+            assert_eq!(fraction(&inline, name), json!(0.25), "{name} {target:?}");
+        }
+        assert_eq!(fraction(&inline, "id"), json!(0.0), "{target:?}");
+        let pending = page(&engine, &target, &below(101));
+        assert_eq!(pending["total_rows"], 101, "{target:?}");
+        assert_eq!(fraction(&pending, "n"), Value::Null, "{target:?}");
     }
 }

@@ -12,6 +12,7 @@ use super::columnar_files::remove_partial;
 use super::columnar_key::ColumnarKey;
 use super::workbook::{CELL_TEXT, Declared, stage_sheet};
 use crate::runtime::dirs::{Dirs, configure_spill, duckdb_config};
+use crate::runtime::files::seal;
 use crate::runtime::mount::engine_version;
 use crate::shared::sql::quote_ident;
 
@@ -21,12 +22,16 @@ const STAGE: &str = "quark_stage";
 /// At least this share of a column's non-blank texts must cast for the column to take that type.
 const CAST_SHARE: f64 = 0.9;
 
+/// Binding cost grows with the square of the batch; 16 bounds it on wide sheets (plan R7).
+const MEASURE_BATCH_COLUMNS: usize = 16;
+
 /// Imports run one at a time, so two callers never share one partial file.
 static IMPORTING: Mutex<()> = Mutex::new(());
 
 /// What `_xlsx_table` measures about one text column.
 #[derive(Debug, Default)]
 struct Ratios {
+    filled: i64,
     numeric: Option<f64>,
     date: Option<f64>,
     timestamp: Option<f64>,
@@ -56,6 +61,11 @@ pub fn import_workbook(path: &Path, sheets: &[String], cache_dir: &Path) -> Resu
     if let Err(error) = build(path, sheets, cache_dir, &partial, CELL_TEXT) {
         remove_partial(&partial);
         return Err(error);
+    }
+    // Sealed before it is published, so no engine ever sees it writable (ledger L120).
+    if let Err(error) = seal(&partial) {
+        remove_partial(&partial);
+        return Err(error).context("could not seal the workbook cache");
     }
     fs::rename(&partial, &file).context("could not publish the workbook cache")?;
     Ok(file)
@@ -109,26 +119,58 @@ fn build(
 /// replacements are outside `memory_limit`, so one query for all columns can exhaust the host.
 fn measure(conn: &Connection, columns: &[(String, Declared)]) -> Result<Vec<Ratios>> {
     let mut ratios = Vec::with_capacity(columns.len());
-    for batch in columns.chunks(64) {
+    for batch in columns.chunks(MEASURE_BATCH_COLUMNS) {
         ratios.extend(measure_batch(conn, batch)?);
+    }
+    let temporal: Vec<_> = columns
+        .iter()
+        .zip(&ratios)
+        .enumerate()
+        .filter(|(_, ((_, declared), ratio))| {
+            *declared == Declared::Other && !ratio.numeric.is_some_and(|share| share >= CAST_SHARE)
+        })
+        .map(|(at, ((name, _), _))| (at, name))
+        .collect();
+    for batch in temporal.chunks(MEASURE_BATCH_COLUMNS) {
+        let measures: Vec<_> = batch
+            .iter()
+            .map(|(at, name)| {
+                let c = quote_ident(name);
+                let filled = format!("NULLIF({}, 0)", ratios[*at].filled);
+                format!(
+                    "{}, {}, COUNT(*) FILTER (WHERE regexp_matches(TRIM({c}), '[T ]\\d{{1,2}}:'))",
+                    ratio_sql(&c, "DATE", &filled),
+                    ratio_sql(&c, "TIMESTAMP", &filled)
+                )
+            })
+            .collect();
+        let sql = format!("SELECT {} FROM {}", measures.join(", "), quote_ident(STAGE));
+        conn.query_row(&sql, [], |row| {
+            for (offset, (at, _)) in batch.iter().enumerate() {
+                let base = offset * 3;
+                ratios[*at].date = row.get(base)?;
+                ratios[*at].timestamp = row.get(base + 1)?;
+                ratios[*at].has_time = row.get::<_, i64>(base + 2)? > 0;
+            }
+            Ok(())
+        })?;
     }
     Ok(ratios)
 }
 
-/// The five measures per column, from one scan for a bounded batch.
+/// Filled count, numeric ratio and fractions, from one scan for a bounded batch.
 fn measure_batch(conn: &Connection, columns: &[(String, Declared)]) -> Result<Vec<Ratios>> {
     let measures: Vec<_> = columns.iter().map(|(name, _)| measure_sql(name)).collect();
     let sql = format!("SELECT {} FROM {}", measures.join(", "), quote_ident(STAGE));
     Ok(conn.query_row(&sql, [], |row| {
         (0..columns.len())
             .map(|at| {
-                let base = at * 5;
+                let base = at * 3;
                 Ok(Ratios {
-                    numeric: row.get(base)?,
-                    date: row.get(base + 1)?,
-                    timestamp: row.get(base + 2)?,
-                    has_time: row.get::<_, i64>(base + 3)? > 0,
-                    has_fraction: row.get::<_, i64>(base + 4)? > 0,
+                    filled: row.get(base)?,
+                    numeric: row.get(base + 1)?,
+                    has_fraction: row.get::<_, i64>(base + 2)? > 0,
+                    ..Ratios::default()
                 })
             })
             .collect::<duckdb::Result<Vec<_>>>()
@@ -137,18 +179,17 @@ fn measure_batch(conn: &Connection, columns: &[(String, Declared)]) -> Result<Ve
 
 fn measure_sql(name: &str) -> String {
     let c = quote_ident(name);
-    let filled = format!("NULLIF(COUNT(*) FILTER (WHERE {c} IS NOT NULL AND TRIM({c}) != ''), 0)");
-    let ratio = |kind: &str| {
-        format!(
-            "CAST(COUNT(*) FILTER (WHERE TRY_CAST({c} AS {kind}) IS NOT NULL) * 1.0 / {filled} AS DOUBLE)"
-        )
-    };
+    let filled = format!("COUNT(*) FILTER (WHERE {c} IS NOT NULL AND TRIM({c}) != '')");
     format!(
-        "{}, {}, {}, COUNT(*) FILTER (WHERE regexp_matches(TRIM({c}), '[T ]\\d{{1,2}}:')), \
+        "{filled}, {}, \
          COUNT(*) FILTER (WHERE TRY_CAST({c} AS DOUBLE) IS NOT NULL AND TRY_CAST({c} AS DOUBLE) != floor(TRY_CAST({c} AS DOUBLE)))",
-        ratio("DOUBLE"),
-        ratio("DATE"),
-        ratio("TIMESTAMP")
+        ratio_sql(&c, "DOUBLE", &format!("NULLIF({filled}, 0)"))
+    )
+}
+
+fn ratio_sql(column: &str, kind: &str, filled: &str) -> String {
+    format!(
+        "CAST(COUNT(*) FILTER (WHERE TRY_CAST({column} AS {kind}) IS NOT NULL) * 1.0 / {filled} AS DOUBLE)"
     )
 }
 

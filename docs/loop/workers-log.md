@@ -137,3 +137,58 @@ One line per worker: name, task, role, template, brief, result. Workers are fres
 | spl22-t4b-recheck | SPL-22 T4b | recheck | opus-medium | briefs/spl22-t4b-recheck.md | fix; P1-2 zero-test file passes (L100) |
 | spl22-t4b-fix2 | SPL-22 T4b | P1-2 fix | sol-low | briefs/spl22-t4b-fix2.md | done; 4 negatives rejected |
 | spl22-t4b-recheck2 | SPL-22 T4b | recheck 2 | opus-medium | briefs/spl22-t4b-recheck2.md | ship |
+| spl24-analysis | SPL-24 | analysis + plan | opus-max | briefs/spl24-analysis.md | done; all caps pass here, 10 tasks, Q1-Q6 (L105) |
+| spl24-t1-tests | SPL-24 T1 | red tests | opus-medium | briefs/spl24-t1-tests.md | done; 3 red + 1 guard, width guard 9 |
+| spl24-t1-code | SPL-24 T1 | code | sol-high | briefs/spl24-t1-code.md | done; 52-col sorted page 102 -> 7 ms debug |
+| spl24-t1-review | SPL-24 T1 | review | opus-high | briefs/spl24-t1-review.md | fix; 3 P2 + P3, no P1 (L106) |
+| spl24-t1-fix | SPL-24 T1 | review fixes | sol-medium | briefs/spl24-t1-fix.md | done; both mutations red |
+| spl24-t1-recheck | SPL-24 T1 | recheck | opus-medium | briefs/spl24-t1-recheck.md | ship |
+| spl24-t2-tests | SPL-24 T2 | red tests | opus-medium | briefs/spl24-t2-tests.md | done; 3 red + 2 guards, width guard 10 |
+| spl24-t2-code | SPL-24 T2 | code | sol-high | briefs/spl24-t2-code.md | done; deep page 394 -> 7 ms debug |
+| spl24-t2-review | SPL-24 T2 | review | opus-high | briefs/spl24-t2-review.md | fix; P1 numbered display SQL (L107) |
+| spl24-t2-fix | SPL-24 T2 | review fix | sol-medium | briefs/spl24-t2-fix.md | done; plain display restored, mutation red |
+| spl24-t2-recheck | SPL-24 T2 | recheck | opus-medium | briefs/spl24-t2-recheck.md | ship; P3 builder.rs at cap (L108) |
+| spl24-t3-tests | SPL-24 T3 | red tests | opus-medium | briefs/spl24-t3-tests.md | done; 2 red route + 2 red caps + 3 guards |
+| spl24-t3-code | SPL-24 T3 | code | sol-medium | briefs/spl24-t3-code.md | done; stats 99.8 -> 63.5, box 61.9 -> 46.1 ms perf |
+| spl24-t3-review | SPL-24 T3 | review | opus-medium | briefs/spl24-t3-review.md | ship; P3 fixture types only |
+| spl24-t4-tests | SPL-24 T4 | red tests | opus-medium | briefs/spl24-t4-tests.md | done; size check vs level 3/6 refs red (544,103 = level 6); perf 5.43 s red, 3.58 s with patch |
+| spl24-t4-code | SPL-24 T4 | code | sol-medium | briefs/spl24-t4-code.md | done; 5.43 -> 3.93 s, 82.8 -> 92.6 MB |
+| spl24-t4-review | SPL-24 T4 | review | opus-medium | briefs/spl24-t4-review.md | ship; 2 P3 no change |
+| spl24-t5-tests | SPL-24 T5 | red tests | opus-medium | briefs/spl24-t5-tests.md | done; 2 red route + 2 red caps + guards; 4,096-col CI 3.9 s |
+| spl24-t5-code | SPL-24 T5 | code | sol-high | briefs/spl24-t5-code.md | done; confirm 1.82 -> 1.51 s, 4096 cols 3.75 -> 1.64 s |
+| spl24-t5-review | SPL-24 T5 | review | opus-high | briefs/spl24-t5-review.md | ship; differential identical over 5,053 cols |
+| spl24-t6-tests | SPL-24 T6 | tests | opus-medium | briefs/spl24-t6-tests.md | done; 31 parity cases identical, cap red 2425 ms |
+| spl24-t6-code | SPL-24 T6 | code | sol-high | briefs/spl24-t6-code.md | done; CSV 2425 -> 1421 ms |
+| spl24-t6-review | SPL-24 T6 | review | opus-high | briefs/spl24-t6-review.md | ship w/ P2-1 test gap + 4 P3 (L112) |
+| spl24-t6-fix | SPL-24 T6 | review fixes | sol-medium | briefs/spl24-t6-fix.md | done; M3 red in crate + parity |
+| spl24-t6-recheck | SPL-24 T6 | recheck | opus-medium | briefs/spl24-t6-recheck.md | ship |
+| spl24-t7-tests | SPL-24 T7 | red tests | opus-medium | briefs/spl24-t7-tests.md | done; 4 red, delete never finds xlsx cache |
+| spl24-t7-code | SPL-24 T7 | code | sol-medium | briefs/spl24-t7-code.md | done; full suite pass |
+| spl24-t7-review | SPL-24 T7 | review | opus-medium | briefs/spl24-t7-review.md | ship; 3 P3 noted |
+| spl24-t8-tests | SPL-24 T8 | red tests | opus-medium | briefs/spl24-t8-tests.md | done; 3 red, width cap 16,384 today |
+| spl24-t8-code | SPL-24 T8 | code | sol-medium | briefs/spl24-t8-code.md | done; serial suite pass, 2 timing flakes noted (L116) |
+| spl24-t8-review | SPL-24 T8 | review | opus-medium | briefs/spl24-t8-review.md | ship; 3 P3 deferred |
+| spl24-t9-tests | SPL-24 T9 | tests + measure | opus-medium | briefs/spl24-t9-tests.md | done; all green, covered by T1+T2 |
+| spl24-t9-review | SPL-24 T9 | review | opus-medium | briefs/spl24-t9-review.md | ship; both mutants red |
+| spl24-t10-tests | SPL-24 T10 | red tests | opus-medium | briefs/spl24-t10-tests.md | done; 2 red + pins; FOUND pre-existing SEC-5 breach (L120) |
+| spl24-t10a-tests | SPL-24 T10a | red tests | opus-medium | briefs/spl24-t10a-tests.md | done; 4 red (flat node, workspaces, join), 2 legit-writer pins |
+| spl24-t10a-code | SPL-24 T10a | code | opus-high | briefs/spl24-t10a-code.md | done; seal (read-only) + per-engine hard link; 4 red green; 1 assertion changed (allow list), needs ruling |
+| spl24-t10a-review | SPL-24 T10a | security review | opus-max | briefs/spl24-t10a-review.md | fix; seal holds; P1-1 Windows test, P2-1/2 pins; PRE-1/2 found (L123) |
+| spl24-t10a-fix | SPL-24 T10a | review fixes | opus-high | briefs/spl24-t10a-fix.md | done; both mutants red |
+| spl24-t10a-recheck | SPL-24 T10a | security recheck | opus-high | briefs/spl24-t10a-recheck.md | ship; R-1 P3 to T10b |
+| spl24-t10b-tests | SPL-24 T10b | red tests | opus-medium | briefs/spl24-t10b-tests.md | done; 8 red (5 breach, R-1, 2 seal) |
+| spl24-t10b-code | SPL-24 T10b | code | opus-high | briefs/spl24-t10b-code.md | done; 8 green + link seal test; only T10 reds left |
+| spl24-ci-fix | SPL-24 | CI fix (test cfg/ignore) | opus-low | briefs/spl24-ci-fix.md | done; host+linux clippy clean |
+| spl24-t10b-review | SPL-24 T10b | security review | opus-max | briefs/spl24-t10b-review.md | ship; P2-1 cross-volume ruling, 5 P3 (L126) |
+| spl24-t10b-fix | SPL-24 T10b | review fixes | opus-high | briefs/spl24-t10b-fix.md | done; 5 tests, 5 mutants red, RAM-disk cross-volume pass |
+| spl24-t10b-recheck | SPL-24 T10b | security recheck | opus-high | briefs/spl24-t10b-recheck.md | ship; R-1 + N-2 fixed in L128 |
+| spl24-t8-timing | SPL-24 T8 | relative timing bound | opus-low | briefs/spl24-t8-timing.md | done; gate passed |
+| spl24-t10b-final | SPL-24 T10b | R-1 + N-2 | opus-medium | briefs/spl24-t10b-final.md | done; mutants red, full core green |
+| spl24-t10-code | SPL-24 T10 | code | opus-high | briefs/spl24-t10-code.md | done; 18.5 → 0.8 MB/node |
+| spl24-t10-review | SPL-24 T10 | security review | opus-max | briefs/spl24-t10-review.md | ship; 2 P2 rulings, 3 P3 (L131) |
+| spl24-t10-fix | SPL-24 T10 | review fixes | opus-medium | briefs/spl24-t10-fix.md | done; 704/0 |
+| spl24-t10-recheck | SPL-24 T10 | recheck | opus-high | briefs/spl24-t10-recheck.md | ship; P2-A 0.45 ms/call (L132) |
+| spl24-t10-p2a | SPL-24 T10 | P2-A Rust-side marker check | opus-medium | briefs/spl24-t10-p2a.md | done; 0.98 → 0.34 ms |
+| spl24-t10-p2a-recheck | SPL-24 T10 | P2-A recheck | opus-medium | briefs/spl24-t10-p2a-recheck.md | ship |
+| spl24-t8-diagnose | SPL-24 T8 | diagnose CI refusal cost | opus-high | briefs/spl24-t8-diagnose.md | done; IMPORTING lock wait, test-only fix |
+| spl24-winunlink | opus-low | Windows pytest: clear read-only bit before unlinking sealed upload (test-only, run 48993976360) | done eca000d, killed |

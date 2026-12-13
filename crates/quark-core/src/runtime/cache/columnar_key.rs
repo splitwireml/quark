@@ -68,8 +68,9 @@ impl ColumnarKey {
             use std::os::windows::fs::OpenOptionsExt;
             options.access_mode(0x0100); // FILE_WRITE_ATTRIBUTES
         }
+        // A sealed file opens read-only; its owner may still set its times.
         #[cfg(not(windows))]
-        options.write(true);
+        options.read(true);
         if let Err(error) = options
             .open(self.final_path(cache_dir))
             .and_then(|file| file.set_modified(SystemTime::now()))

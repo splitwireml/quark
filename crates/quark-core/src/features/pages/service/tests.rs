@@ -133,9 +133,10 @@ fn second_page_skips_count_and_nulls() {
     };
 
     let first = run(&engine, 1);
+    assert_eq!(count_queries(&engine), 2); // Source profile plus page stats.
     let second = run(&engine, 2);
 
-    assert_eq!(count_queries(&engine), 1);
+    assert_eq!(count_queries(&engine), 2);
     assert_eq!(second["total_rows"], 250);
     assert_eq!(second["columns"], first["columns"]);
     assert_eq!(second["rows"][0], json!({"a": 100}));
@@ -157,9 +158,10 @@ fn sort_change_reuses_stats() {
     };
 
     let ascending = run(&engine, sort_a(Direction::Asc));
+    assert_eq!(count_queries(&engine), 2); // Source profile plus page stats.
     let descending = run(&engine, sort_a(Direction::Desc));
 
-    assert_eq!(count_queries(&engine), 1);
+    assert_eq!(count_queries(&engine), 2);
     assert_eq!(ascending["rows"][0], json!({"a": 0}));
     assert_eq!(descending["rows"][0], json!({"a": 9}));
     assert_eq!(descending["total_rows"], 10);

@@ -1,7 +1,8 @@
 //! Cross-source join workspaces: engines that mount two sources side by side, and the few that stay open.
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::mem;
+use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::Arc;
 
@@ -13,13 +14,13 @@ use crate::error::ApiResult;
 use crate::relation::describe::DatasetInfo;
 use crate::runtime::Dirs;
 use crate::runtime::cache::responses::source_files;
-use crate::runtime::dirs::{configure_engine_spill, duckdb_config, lock_down_paths};
+use crate::runtime::dirs::{EngineSpill, configure_engine_spill, duckdb_config, lock_down_paths};
 use crate::runtime::engine::{Engine, EngineKind};
 use crate::runtime::mount::workbook::{attach_sheet, is_workbook};
 use crate::runtime::mount::{
-    attach_cache, database_paths, import_job, is_database, mark_cache_view,
+    attach_cache, database_paths, import_job, is_database, mark_cache_view, source_file,
 };
-use crate::runtime::registry::SourceRecord;
+use crate::runtime::registry::{SourceRecord, upload_files};
 use crate::runtime::state::{AppState, cannot_open, invalid_value};
 use crate::shared::sql::{quote_ident, scan_expression, sql_string};
 
@@ -45,6 +46,18 @@ impl JoinSlots {
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.engines.len()
+    }
+
+    /// Takes out every kept join that reads `file`, directly or through its cache, for the caller
+    /// to drop outside any lock.
+    pub(crate) fn remove_reading(&mut self, file: &Path) -> Vec<Arc<Engine>> {
+        let (gone, kept) = mem::take(&mut self.engines)
+            .into_iter()
+            .partition(|(_, engine)| {
+                engine.uploads.contains(file) || engine.source_files.iter().any(|path| path == file)
+            });
+        self.engines = kept;
+        gone.into_iter().map(|(_, engine)| engine).collect()
     }
 
     /// Keeps `engine` as the most recent and returns the one pushed out, which the caller drops
@@ -80,7 +93,7 @@ impl AppState {
         let mut allowed = Vec::new();
         let mut files = Vec::new();
         for (schema, (source, item)) in [("left_source", left), ("right_source", right)] {
-            let mounted = mount_side(&conn, schema, source, item, dirs)?;
+            let mounted = mount_side(&conn, schema, source, item, dirs, &spill)?;
             allowed.extend(mounted.allowed);
             files.extend(mounted.files);
         }
@@ -94,6 +107,7 @@ impl AppState {
         engine.hold_spill(spill);
         engine.cache_dir.clone_from(&dirs.cache);
         engine.source_files = files;
+        engine.uploads = upload_files([left.0, right.0]);
         Ok((id, Arc::new(engine)))
     }
 
@@ -115,21 +129,23 @@ fn mount_side(
     source: &SourceRecord,
     item: &DatasetInfo,
     dirs: &Dirs,
+    folders: &EngineSpill,
 ) -> ApiResult<Mounted> {
-    let path = source.source.to_string_lossy();
+    let spill = folders.path();
     let mut mounted = Mounted {
         allowed: Vec::new(),
         files: Vec::new(),
     };
     let origin = if is_database(&source.source) {
         let alias = format!("{schema}_database");
+        let file = source_file(source, folders.links()).map_err(invalid_value)?;
         conn.execute_batch(&format!(
             "ATTACH {} AS {} (READ_ONLY)",
-            sql_string(&path),
+            sql_string(&file.to_string_lossy()),
             quote_ident(&alias)
         ))
         .map_err(invalid_value)?;
-        mounted.allowed.extend(database_paths(&source.source));
+        mounted.allowed.extend(database_paths(&file));
         mounted.files = source_files(slice::from_ref(source));
         format!(
             "{}.{}.{}",
@@ -138,23 +154,23 @@ fn mount_side(
             quote_ident(&item.name)
         )
     } else if is_workbook(&source.source) {
-        let (origin, file) = attach_sheet(conn, source, &item.name, &dirs.cache)
+        let (origin, file) = attach_sheet(conn, source, &item.name, &dirs.cache, spill)
             .context("could not read workbook cache")
             .map_err(invalid_value)?;
-        mounted.allowed.extend(database_paths(&file));
         mounted.files.push(file);
         origin
     } else if let Some(job) = import_job(source).filter(|job| job.key.is_ready(&dirs.cache)) {
         let file = job.key.final_path(&dirs.cache);
-        mounted.allowed.extend(database_paths(&file));
-        let origin = attach_cache(conn, &job.key, &file)
+        let origin = attach_cache(conn, &job.key, &file, spill)
             .context("could not read cache")
             .map_err(invalid_value)?;
         mounted.files.push(file);
         origin
     } else {
+        let file = source_file(source, folders.links()).map_err(invalid_value)?;
+        let path = file.to_string_lossy().into_owned();
         let scan = scan_expression(&path).ok_or_else(|| cannot_open("unsupported file type"))?;
-        mounted.allowed.push(path.into_owned());
+        mounted.allowed.push(path);
         mounted.files = source_files(slice::from_ref(source));
         scan
     };

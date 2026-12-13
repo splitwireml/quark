@@ -41,3 +41,5 @@ fn literal_renders_each_json_kind() {
     assert_eq!(literal(&json!([1, "a"])), "'[1,\"a\"]'");
     assert_eq!(literal(&json!({"k": "it's"})), "'{\"k\":\"it''s\"}'");
 }
+
+mod csv_float;

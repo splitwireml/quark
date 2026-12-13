@@ -15,6 +15,7 @@ use duckdb::{Connection, InterruptHandle};
 use super::columnar_files::{evict, remove_partial, remove_stray_partials};
 use super::columnar_key::{ColumnarJob, ColumnarKey};
 use crate::runtime::dirs::{Dirs, configure_spill, duckdb_config, lock_down_paths};
+use crate::runtime::files::seal;
 
 /// The most the columnar folder may hold before the least recently used files go.
 // ponytail: fixed 10 GB cap; becomes a setting only if users need it.
@@ -207,6 +208,8 @@ impl WorkerContext {
         conn.close()
             .map_err(|(_, error)| error)
             .context("could not close the columnar file")?;
+        // Sealed before it is published, so no engine ever sees it writable (ledger L120).
+        seal(&partial).context("could not seal the columnar file")?;
         fs::rename(&partial, job.key.final_path(&self.cache_dir))
             .context("could not publish the columnar file")?;
         Ok(())

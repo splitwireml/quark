@@ -23,10 +23,16 @@ pub(super) fn cached(
     order: &str,
 ) -> (String, String, String) {
     let kept = format!("SELECT rowid AS {position} FROM {table}{filters}{qualify}");
+    // An unsorted cache scan already follows insertion order; sort only the fetched page.
+    let page_order = if qualify.is_empty() && order == format!("{position} ASC") {
+        String::new()
+    } else {
+        format!(" ORDER BY {order}")
+    };
     let page = fetch(
         table,
         columns,
-        &format!("{kept} ORDER BY {order} LIMIT ? OFFSET ?"),
+        &format!("{kept}{page_order} LIMIT ? OFFSET ?"),
     );
     // Limit the narrow rowids before fetching payloads, including when nearly every key is unique.
     (

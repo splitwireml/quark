@@ -180,3 +180,23 @@ fn undeletable_scratch_leftover_is_skipped() {
 
     assert!(leftover.is_file());
 }
+
+/// SPL-24 T10b (ledger L123, PRE-2), red today: an upload saved before uploads were sealed is
+/// writable on an upgrading user's disk; loading the state seals it before any engine opens.
+#[test]
+fn startup_seals_an_upload_saved_before_the_seal() {
+    let root = tempfile::tempdir().unwrap();
+    let dirs = dirs(root.path());
+    let upload = dirs.uploads().join("u1.csv");
+    write(&upload, "a\n1\n");
+    assert!(!fs::metadata(&upload).unwrap().permissions().readonly());
+    let registry = json!([
+        {"id": "u1", "name": "U1", "kind": "upload", "source": upload.to_string_lossy()},
+    ]);
+    write(&dirs.registry_file(), &registry.to_string());
+
+    let state = AppState::load(dirs).unwrap();
+    state.shutdown();
+
+    assert!(fs::metadata(&upload).unwrap().permissions().readonly());
+}

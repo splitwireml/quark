@@ -256,5 +256,7 @@ fn pages_of_one_engine_run_concurrently() {
     panic!("two reads never overlapped; (one read, two reads) per attempt: {attempts:?}");
 }
 
+pub(crate) mod cache_seal;
 mod lockdown;
 mod thresholds;
+mod workbook_attach;

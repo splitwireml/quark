@@ -2,7 +2,11 @@
 
 use super::{JOIN_LIMIT, JoinSlots};
 use crate::relation::describe::DatasetInfo;
+use crate::runtime::engine::tests::cache_seal::{
+    assert_cache_untouched, cache_alias, cache_breaches, rows_of,
+};
 use crate::runtime::engine::{Engine, EngineKind};
+use crate::runtime::mount::import_job;
 use crate::runtime::registry::SourceRecord;
 use crate::runtime::state::fixtures::*;
 use crate::shared::ids::dataset_id;
@@ -113,6 +117,41 @@ fn join_engine_reads_a_workbook_side_from_its_cache() {
         left.source.to_string_lossy().replace('\'', "''")
     );
     assert!(count(&engine, &escape).is_err());
+}
+
+/// T10a (ledger L120), red today: a join engine attaches each side's columnar cache READ_ONLY,
+/// with the cache and its `.wal` in `allowed_paths`, so it gets the workspace's checks.
+#[test]
+fn join_engine_cannot_write_an_attached_columnar_cache() {
+    let temp = tempfile::tempdir().unwrap();
+    // Canonical, as the app's own folders are: DuckDB checks the resolved path.
+    let root = std::fs::canonicalize(temp.path()).unwrap();
+    let registry = [entry(&root, "a1", None), entry(&root, "b1", None)];
+    let other = root.join("other.csv");
+    write(&other, "secret\nsibling data\n");
+    let state = started_with_worker(&root, &registry, &[]);
+    let (left, right) = (source(&state, "a1"), source(&state, "b1"));
+    state.queue_import(&left);
+    state.queue_import(&right);
+    wait_until("both caches", || cache_files(&state.0.dirs).len() == 2);
+    let key = import_job(&left).unwrap().key;
+    let cache = key.final_path(&state.0.dirs.cache);
+
+    let (_, engine) = state
+        .open_join((&left, &data_item()), (&right, &data_item()))
+        .unwrap();
+
+    let before = std::fs::read(&cache).unwrap();
+    let guard = engine.primary();
+    let own = cache_alias(&guard.conn, &cache, &key);
+    let original = rows_of(&guard.conn, &format!("{own}.main.data"));
+    let breaches = cache_breaches(&guard.conn, &cache, &own, "data", &[&other]);
+    drop(guard);
+    drop(engine);
+    assert_cache_untouched(breaches, &cache, &before, &original, || {
+        let fresh = Engine::open_node(&left, &state.0.dirs).unwrap();
+        rows_of(&fresh.primary().conn, "data")
+    });
 }
 
 #[test]

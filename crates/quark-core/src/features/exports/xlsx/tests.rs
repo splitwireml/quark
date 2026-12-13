@@ -228,3 +228,49 @@ async fn all_sheet_rows_are_counted_before_the_first_sheet_is_written() {
     );
     assert!(exports_in(root.path()).is_empty());
 }
+
+/// The compressed size of `xml` deflated by the `zip` crate the writer uses, at `level`.
+fn deflated_size(xml: &[u8], level: i64) -> u64 {
+    use std::io::Write;
+    use zip::write::{SimpleFileOptions, ZipWriter};
+    let options = SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated)
+        .compression_level(Some(level));
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    writer.start_file("sheet.xml", options).unwrap();
+    writer.write_all(xml).unwrap();
+    let mut archive = zip::ZipArchive::new(writer.finish().unwrap()).unwrap();
+    archive.by_index(0).unwrap().compressed_size()
+}
+
+#[tokio::test]
+async fn sheets_are_deflated_at_zip_level_3() {
+    // SPL-24 T4 (L105 Q4): Excel's own level. zip 9.9.0 sets no deflate-option flag bits, so the
+    // level is read from the size: the sheet's XML, re-deflated by the same `zip` and flate2 build
+    // at levels 3 and 6, gives two references about 11 % apart on this fixture. The writer streams
+    // the XML in its own chunks, which moves its output a few hundred bytes (under 0.1 %) from a
+    // one-shot deflate, so the check is within 2 % of level 3: deterministic, and far from level 6.
+    let root = tempfile::tempdir().unwrap();
+    let app = app(root.path());
+    let sql = "SELECT a, b, a * 7 % 1000 AS c, 'note ' || (a % 50) AS d FROM data, range(4)";
+    let response = export(&app, xlsx_request(&[named("Data", sql)])).await;
+    assert_eq!(response.status(), 200);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes.to_vec())).unwrap();
+    let mut entry = archive.by_name("xl/worksheets/sheet1.xml").unwrap();
+    assert_eq!(entry.compression(), zip::CompressionMethod::Deflated);
+    let exported = entry.compressed_size();
+    let mut xml = Vec::new();
+    std::io::Read::read_to_end(&mut entry, &mut xml).unwrap();
+
+    let (level_3, level_6) = (deflated_size(&xml, 3), deflated_size(&xml, 6));
+    assert!(
+        level_3 > level_6 * 105 / 100,
+        "the fixture must tell level 3 from 6"
+    );
+    assert!(
+        exported.abs_diff(level_3) * 50 <= level_3,
+        "sheet1.xml is {exported} bytes deflated; level 3 gives {level_3}, level 6 {level_6}"
+    );
+}

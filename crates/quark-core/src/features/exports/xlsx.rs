@@ -101,6 +101,8 @@ pub(super) fn write_xlsx(
             .map_err(xlsx_failed)?;
         read_to_end(engine, |conn| write_sheet(conn, sheet, worksheet, &formats))?;
     }
+    // L105 Q4: Excel's own level makes files about 12% larger with much less deflate time.
+    workbook.set_zip_compression_level(3);
     workbook
         .save_to_writer(BufWriter::new(file))
         .map_err(xlsx_failed)?;

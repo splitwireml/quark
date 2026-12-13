@@ -4,6 +4,7 @@ import datetime as dt
 import io
 import json
 import os
+import stat
 import sys
 import threading
 import time
@@ -575,6 +576,8 @@ def test_workbook_scroll_pages_do_not_reopen_upload(client, tmp_path):
     node = client.post(f"/api/nodes/upload/{preview['id']}/confirm", json={"sheets": ["Rows"]}).json()
     view = next(view for view in client.get('/api/projects/default/views').json() if view['source_id'] == node['id'])
     # Removing this test upload makes any accidental Excel rescan fail deterministically.
+    # Uploads are sealed read-only (SEC-5); Windows os.unlink refuses read-only files.
+    os.chmod(node['source'], stat.S_IWRITE)
     Path(node['source']).unlink()
     for node_id, sql in [(node['id'], 'SELECT * FROM "Rows"'), (view['node_id'], view['sql'])]:
         response = client.post(f"/api/nodes/{node_id}/sql", json={

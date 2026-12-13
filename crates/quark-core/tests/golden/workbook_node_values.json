@@ -1,0 +1,3699 @@
+{
+  "datasets": [
+    {
+      "id": "WyJtYWluIiwiTWl4ZWQiXQ",
+      "name": "Mixed",
+      "schema": "main",
+      "type": "TABLE",
+      "columns": [
+        "id",
+        "name",
+        "amount",
+        "day",
+        "group"
+      ]
+    },
+    {
+      "id": "WyJtYWluIiwiU21hbGwiXQ",
+      "name": "Small",
+      "schema": "main",
+      "type": "TABLE",
+      "columns": [
+        "word"
+      ]
+    }
+  ],
+  "page: page 1": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.14
+      },
+      {
+        "name": "amount",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.2
+      },
+      {
+        "name": "day",
+        "type": "DATE",
+        "numeric": false,
+        "profile_kind": "date",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "group",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      }
+    ],
+    "page": 1,
+    "page_size": 100,
+    "total_rows": 250,
+    "total_pages": 3,
+    "sql": "SELECT * FROM (SELECT * FROM \"main\".\"Mixed\")",
+    "rows": [
+      {
+        "id": 1.0,
+        "name": "name 037",
+        "amount": 114.875,
+        "day": "2024-02-02",
+        "group": "south"
+      },
+      {
+        "id": 2.0,
+        "name": "name 074",
+        "amount": 104.75,
+        "day": "2024-03-03",
+        "group": "east"
+      },
+      {
+        "id": 3.0,
+        "name": "name 111",
+        "amount": 94.625,
+        "day": "2024-04-04",
+        "group": "north"
+      },
+      {
+        "id": 4.0,
+        "name": "name 148",
+        "amount": 84.5,
+        "day": "2024-05-05",
+        "group": "south"
+      },
+      {
+        "id": 5.0,
+        "name": "name 185",
+        "amount": null,
+        "day": "2024-06-06",
+        "group": "east"
+      },
+      {
+        "id": 6.0,
+        "name": "name 222",
+        "amount": 64.25,
+        "day": "2024-07-07",
+        "group": "north"
+      },
+      {
+        "id": 7.0,
+        "name": null,
+        "amount": 54.125,
+        "day": "2024-08-08",
+        "group": "south"
+      },
+      {
+        "id": 8.0,
+        "name": "name 046",
+        "amount": 44.0,
+        "day": "2024-09-09",
+        "group": "east"
+      },
+      {
+        "id": 9.0,
+        "name": "name 083",
+        "amount": 33.875,
+        "day": "2024-10-10",
+        "group": "north"
+      },
+      {
+        "id": 10.0,
+        "name": "name 120",
+        "amount": null,
+        "day": "2024-11-11",
+        "group": "south"
+      },
+      {
+        "id": 11.0,
+        "name": "name 157",
+        "amount": 13.625,
+        "day": "2024-12-12",
+        "group": "east"
+      },
+      {
+        "id": 12.0,
+        "name": "name 194",
+        "amount": 3.5,
+        "day": "2024-01-13",
+        "group": "north"
+      },
+      {
+        "id": 13.0,
+        "name": "name 231",
+        "amount": 118.375,
+        "day": "2024-02-14",
+        "group": "south"
+      },
+      {
+        "id": 14.0,
+        "name": null,
+        "amount": 108.25,
+        "day": "2024-03-15",
+        "group": "east"
+      },
+      {
+        "id": 15.0,
+        "name": "name 055",
+        "amount": null,
+        "day": "2024-04-16",
+        "group": "north"
+      },
+      {
+        "id": 16.0,
+        "name": "name 092",
+        "amount": 88.0,
+        "day": "2024-05-17",
+        "group": "south"
+      },
+      {
+        "id": 17.0,
+        "name": "name 129",
+        "amount": 77.875,
+        "day": "2024-06-18",
+        "group": "east"
+      },
+      {
+        "id": 18.0,
+        "name": "name 166",
+        "amount": 67.75,
+        "day": "2024-07-19",
+        "group": "north"
+      },
+      {
+        "id": 19.0,
+        "name": "name 203",
+        "amount": 57.625,
+        "day": "2024-08-20",
+        "group": "south"
+      },
+      {
+        "id": 20.0,
+        "name": "name 240",
+        "amount": null,
+        "day": "2024-09-21",
+        "group": "east"
+      },
+      {
+        "id": 21.0,
+        "name": null,
+        "amount": 37.375,
+        "day": "2024-10-22",
+        "group": "north"
+      },
+      {
+        "id": 22.0,
+        "name": "name 064",
+        "amount": 27.25,
+        "day": "2024-11-23",
+        "group": "south"
+      },
+      {
+        "id": 23.0,
+        "name": "name 101",
+        "amount": 17.125,
+        "day": "2024-12-24",
+        "group": "east"
+      },
+      {
+        "id": 24.0,
+        "name": "name 138",
+        "amount": 7.0,
+        "day": "2024-01-25",
+        "group": "north"
+      },
+      {
+        "id": 25.0,
+        "name": "name 175",
+        "amount": null,
+        "day": "2024-02-26",
+        "group": "south"
+      },
+      {
+        "id": 26.0,
+        "name": "name 212",
+        "amount": 111.75,
+        "day": "2024-03-27",
+        "group": "east"
+      },
+      {
+        "id": 27.0,
+        "name": "name 249",
+        "amount": 101.625,
+        "day": "2024-04-28",
+        "group": "north"
+      },
+      {
+        "id": 28.0,
+        "name": null,
+        "amount": 91.5,
+        "day": "2024-05-01",
+        "group": "south"
+      },
+      {
+        "id": 29.0,
+        "name": "name 073",
+        "amount": 81.375,
+        "day": "2024-06-02",
+        "group": "east"
+      },
+      {
+        "id": 30.0,
+        "name": "name 110",
+        "amount": null,
+        "day": "2024-07-03",
+        "group": "north"
+      },
+      {
+        "id": 31.0,
+        "name": "name 147",
+        "amount": 61.125,
+        "day": "2024-08-04",
+        "group": "south"
+      },
+      {
+        "id": 32.0,
+        "name": "name 184",
+        "amount": 51.0,
+        "day": "2024-09-05",
+        "group": "east"
+      },
+      {
+        "id": 33.0,
+        "name": "name 221",
+        "amount": 40.875,
+        "day": "2024-10-06",
+        "group": "north"
+      },
+      {
+        "id": 34.0,
+        "name": "name 008",
+        "amount": 30.75,
+        "day": "2024-11-07",
+        "group": "south"
+      },
+      {
+        "id": 35.0,
+        "name": null,
+        "amount": null,
+        "day": "2024-12-08",
+        "group": "east"
+      },
+      {
+        "id": 36.0,
+        "name": "name 082",
+        "amount": 10.5,
+        "day": "2024-01-09",
+        "group": "north"
+      },
+      {
+        "id": 37.0,
+        "name": "name 119",
+        "amount": 0.375,
+        "day": "2024-02-10",
+        "group": "south"
+      },
+      {
+        "id": 38.0,
+        "name": "name 156",
+        "amount": 115.25,
+        "day": "2024-03-11",
+        "group": "east"
+      },
+      {
+        "id": 39.0,
+        "name": "name 193",
+        "amount": 105.125,
+        "day": "2024-04-12",
+        "group": "north"
+      },
+      {
+        "id": 40.0,
+        "name": "name 230",
+        "amount": null,
+        "day": "2024-05-13",
+        "group": "south"
+      },
+      {
+        "id": 41.0,
+        "name": "name 017",
+        "amount": 84.875,
+        "day": "2024-06-14",
+        "group": "east"
+      },
+      {
+        "id": 42.0,
+        "name": null,
+        "amount": 74.75,
+        "day": "2024-07-15",
+        "group": "north"
+      },
+      {
+        "id": 43.0,
+        "name": "name 091",
+        "amount": 64.625,
+        "day": "2024-08-16",
+        "group": "south"
+      },
+      {
+        "id": 44.0,
+        "name": "name 128",
+        "amount": 54.5,
+        "day": "2024-09-17",
+        "group": "east"
+      },
+      {
+        "id": 45.0,
+        "name": "name 165",
+        "amount": null,
+        "day": "2024-10-18",
+        "group": "north"
+      },
+      {
+        "id": 46.0,
+        "name": "name 202",
+        "amount": 34.25,
+        "day": "2024-11-19",
+        "group": "south"
+      },
+      {
+        "id": 47.0,
+        "name": "name 239",
+        "amount": 24.125,
+        "day": "2024-12-20",
+        "group": "east"
+      },
+      {
+        "id": 48.0,
+        "name": "name 026",
+        "amount": 14.0,
+        "day": "2024-01-21",
+        "group": "north"
+      },
+      {
+        "id": 49.0,
+        "name": null,
+        "amount": 3.875,
+        "day": "2024-02-22",
+        "group": "south"
+      },
+      {
+        "id": 50.0,
+        "name": "name 100",
+        "amount": null,
+        "day": "2024-03-23",
+        "group": "east"
+      },
+      {
+        "id": 51.0,
+        "name": "name 137",
+        "amount": 108.625,
+        "day": "2024-04-24",
+        "group": "north"
+      },
+      {
+        "id": 52.0,
+        "name": "name 174",
+        "amount": 98.5,
+        "day": "2024-05-25",
+        "group": "south"
+      },
+      {
+        "id": 53.0,
+        "name": "name 211",
+        "amount": 88.375,
+        "day": "2024-06-26",
+        "group": "east"
+      },
+      {
+        "id": 54.0,
+        "name": "name 248",
+        "amount": 78.25,
+        "day": "2024-07-27",
+        "group": "north"
+      },
+      {
+        "id": 55.0,
+        "name": "name 035",
+        "amount": null,
+        "day": "2024-08-28",
+        "group": "south"
+      },
+      {
+        "id": 56.0,
+        "name": null,
+        "amount": 58.0,
+        "day": "2024-09-01",
+        "group": "east"
+      },
+      {
+        "id": 57.0,
+        "name": "name 109",
+        "amount": 47.875,
+        "day": "2024-10-02",
+        "group": "north"
+      },
+      {
+        "id": 58.0,
+        "name": "name 146",
+        "amount": 37.75,
+        "day": "2024-11-03",
+        "group": "south"
+      },
+      {
+        "id": 59.0,
+        "name": "name 183",
+        "amount": 27.625,
+        "day": "2024-12-04",
+        "group": "east"
+      },
+      {
+        "id": 60.0,
+        "name": "name 220",
+        "amount": null,
+        "day": "2024-01-05",
+        "group": "north"
+      },
+      {
+        "id": 61.0,
+        "name": "name 007",
+        "amount": 7.375,
+        "day": "2024-02-06",
+        "group": "south"
+      },
+      {
+        "id": 62.0,
+        "name": "name 044",
+        "amount": 122.25,
+        "day": "2024-03-07",
+        "group": "east"
+      },
+      {
+        "id": 63.0,
+        "name": null,
+        "amount": 112.125,
+        "day": "2024-04-08",
+        "group": "north"
+      },
+      {
+        "id": 64.0,
+        "name": "name 118",
+        "amount": 102.0,
+        "day": "2024-05-09",
+        "group": "south"
+      },
+      {
+        "id": 65.0,
+        "name": "name 155",
+        "amount": null,
+        "day": "2024-06-10",
+        "group": "east"
+      },
+      {
+        "id": 66.0,
+        "name": "name 192",
+        "amount": 81.75,
+        "day": "2024-07-11",
+        "group": "north"
+      },
+      {
+        "id": 67.0,
+        "name": "name 229",
+        "amount": 71.625,
+        "day": "2024-08-12",
+        "group": "south"
+      },
+      {
+        "id": 68.0,
+        "name": "name 016",
+        "amount": 61.5,
+        "day": "2024-09-13",
+        "group": "east"
+      },
+      {
+        "id": 69.0,
+        "name": "name 053",
+        "amount": 51.375,
+        "day": "2024-10-14",
+        "group": "north"
+      },
+      {
+        "id": 70.0,
+        "name": null,
+        "amount": null,
+        "day": "2024-11-15",
+        "group": "south"
+      },
+      {
+        "id": 71.0,
+        "name": "name 127",
+        "amount": 31.125,
+        "day": "2024-12-16",
+        "group": "east"
+      },
+      {
+        "id": 72.0,
+        "name": "name 164",
+        "amount": 21.0,
+        "day": "2024-01-17",
+        "group": "north"
+      },
+      {
+        "id": 73.0,
+        "name": "name 201",
+        "amount": 10.875,
+        "day": "2024-02-18",
+        "group": "south"
+      },
+      {
+        "id": 74.0,
+        "name": "name 238",
+        "amount": 0.75,
+        "day": "2024-03-19",
+        "group": "east"
+      },
+      {
+        "id": 75.0,
+        "name": "name 025",
+        "amount": null,
+        "day": "2024-04-20",
+        "group": "north"
+      },
+      {
+        "id": 76.0,
+        "name": "name 062",
+        "amount": 105.5,
+        "day": "2024-05-21",
+        "group": "south"
+      },
+      {
+        "id": 77.0,
+        "name": null,
+        "amount": 95.375,
+        "day": "2024-06-22",
+        "group": "east"
+      },
+      {
+        "id": 78.0,
+        "name": "name 136",
+        "amount": 85.25,
+        "day": "2024-07-23",
+        "group": "north"
+      },
+      {
+        "id": 79.0,
+        "name": "name 173",
+        "amount": 75.125,
+        "day": "2024-08-24",
+        "group": "south"
+      },
+      {
+        "id": 80.0,
+        "name": "name 210",
+        "amount": null,
+        "day": "2024-09-25",
+        "group": "east"
+      },
+      {
+        "id": 81.0,
+        "name": "name 247",
+        "amount": 54.875,
+        "day": "2024-10-26",
+        "group": "north"
+      },
+      {
+        "id": 82.0,
+        "name": "name 034",
+        "amount": 44.75,
+        "day": "2024-11-27",
+        "group": "south"
+      },
+      {
+        "id": 83.0,
+        "name": "name 071",
+        "amount": 34.625,
+        "day": "2024-12-28",
+        "group": "east"
+      },
+      {
+        "id": 84.0,
+        "name": null,
+        "amount": 24.5,
+        "day": "2024-01-01",
+        "group": "north"
+      },
+      {
+        "id": 85.0,
+        "name": "name 145",
+        "amount": null,
+        "day": "2024-02-02",
+        "group": "south"
+      },
+      {
+        "id": 86.0,
+        "name": "name 182",
+        "amount": 4.25,
+        "day": "2024-03-03",
+        "group": "east"
+      },
+      {
+        "id": 87.0,
+        "name": "name 219",
+        "amount": 119.125,
+        "day": "2024-04-04",
+        "group": "north"
+      },
+      {
+        "id": 88.0,
+        "name": "name 006",
+        "amount": 109.0,
+        "day": "2024-05-05",
+        "group": "south"
+      },
+      {
+        "id": 89.0,
+        "name": "name 043",
+        "amount": 98.875,
+        "day": "2024-06-06",
+        "group": "east"
+      },
+      {
+        "id": 90.0,
+        "name": "name 080",
+        "amount": null,
+        "day": "2024-07-07",
+        "group": "north"
+      },
+      {
+        "id": 91.0,
+        "name": null,
+        "amount": 78.625,
+        "day": "2024-08-08",
+        "group": "south"
+      },
+      {
+        "id": 92.0,
+        "name": "name 154",
+        "amount": 68.5,
+        "day": "2024-09-09",
+        "group": "east"
+      },
+      {
+        "id": 93.0,
+        "name": "name 191",
+        "amount": 58.375,
+        "day": "2024-10-10",
+        "group": "north"
+      },
+      {
+        "id": 94.0,
+        "name": "name 228",
+        "amount": 48.25,
+        "day": "2024-11-11",
+        "group": "south"
+      },
+      {
+        "id": 95.0,
+        "name": "name 015",
+        "amount": null,
+        "day": "2024-12-12",
+        "group": "east"
+      },
+      {
+        "id": 96.0,
+        "name": "name 052",
+        "amount": 28.0,
+        "day": "2024-01-13",
+        "group": "north"
+      },
+      {
+        "id": 97.0,
+        "name": "name 089",
+        "amount": 17.875,
+        "day": "2024-02-14",
+        "group": "south"
+      },
+      {
+        "id": 98.0,
+        "name": null,
+        "amount": 7.75,
+        "day": "2024-03-15",
+        "group": "east"
+      },
+      {
+        "id": 99.0,
+        "name": "name 163",
+        "amount": 122.625,
+        "day": "2024-04-16",
+        "group": "north"
+      },
+      {
+        "id": 100.0,
+        "name": "name 200",
+        "amount": null,
+        "day": "2024-05-17",
+        "group": "south"
+      }
+    ]
+  },
+  "page: page 3": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.14
+      },
+      {
+        "name": "amount",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.2
+      },
+      {
+        "name": "day",
+        "type": "DATE",
+        "numeric": false,
+        "profile_kind": "date",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "group",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      }
+    ],
+    "page": 3,
+    "page_size": 100,
+    "total_rows": 250,
+    "total_pages": 3,
+    "sql": "SELECT * FROM (SELECT * FROM \"main\".\"Mixed\")",
+    "rows": [
+      {
+        "id": 201.0,
+        "name": "name 187",
+        "amount": 89.875,
+        "day": "2024-10-06",
+        "group": "north"
+      },
+      {
+        "id": 202.0,
+        "name": "name 224",
+        "amount": 79.75,
+        "day": "2024-11-07",
+        "group": "south"
+      },
+      {
+        "id": 203.0,
+        "name": null,
+        "amount": 69.625,
+        "day": "2024-12-08",
+        "group": "east"
+      },
+      {
+        "id": 204.0,
+        "name": "name 048",
+        "amount": 59.5,
+        "day": "2024-01-09",
+        "group": "north"
+      },
+      {
+        "id": 205.0,
+        "name": "name 085",
+        "amount": null,
+        "day": "2024-02-10",
+        "group": "south"
+      },
+      {
+        "id": 206.0,
+        "name": "name 122",
+        "amount": 39.25,
+        "day": "2024-03-11",
+        "group": "east"
+      },
+      {
+        "id": 207.0,
+        "name": "name 159",
+        "amount": 29.125,
+        "day": "2024-04-12",
+        "group": "north"
+      },
+      {
+        "id": 208.0,
+        "name": "name 196",
+        "amount": 19.0,
+        "day": "2024-05-13",
+        "group": "south"
+      },
+      {
+        "id": 209.0,
+        "name": "name 233",
+        "amount": 8.875,
+        "day": "2024-06-14",
+        "group": "east"
+      },
+      {
+        "id": 210.0,
+        "name": null,
+        "amount": null,
+        "day": "2024-07-15",
+        "group": "north"
+      },
+      {
+        "id": 211.0,
+        "name": "name 057",
+        "amount": 113.625,
+        "day": "2024-08-16",
+        "group": "south"
+      },
+      {
+        "id": 212.0,
+        "name": "name 094",
+        "amount": 103.5,
+        "day": "2024-09-17",
+        "group": "east"
+      },
+      {
+        "id": 213.0,
+        "name": "name 131",
+        "amount": 93.375,
+        "day": "2024-10-18",
+        "group": "north"
+      },
+      {
+        "id": 214.0,
+        "name": "name 168",
+        "amount": 83.25,
+        "day": "2024-11-19",
+        "group": "south"
+      },
+      {
+        "id": 215.0,
+        "name": "name 205",
+        "amount": null,
+        "day": "2024-12-20",
+        "group": "east"
+      },
+      {
+        "id": 216.0,
+        "name": "name 242",
+        "amount": 63.0,
+        "day": "2024-01-21",
+        "group": "north"
+      },
+      {
+        "id": 217.0,
+        "name": null,
+        "amount": 52.875,
+        "day": "2024-02-22",
+        "group": "south"
+      },
+      {
+        "id": 218.0,
+        "name": "name 066",
+        "amount": 42.75,
+        "day": "2024-03-23",
+        "group": "east"
+      },
+      {
+        "id": 219.0,
+        "name": "name 103",
+        "amount": 32.625,
+        "day": "2024-04-24",
+        "group": "north"
+      },
+      {
+        "id": 220.0,
+        "name": "name 140",
+        "amount": null,
+        "day": "2024-05-25",
+        "group": "south"
+      },
+      {
+        "id": 221.0,
+        "name": "name 177",
+        "amount": 12.375,
+        "day": "2024-06-26",
+        "group": "east"
+      },
+      {
+        "id": 222.0,
+        "name": "name 214",
+        "amount": 2.25,
+        "day": "2024-07-27",
+        "group": "north"
+      },
+      {
+        "id": 223.0,
+        "name": "name 001",
+        "amount": 117.125,
+        "day": "2024-08-28",
+        "group": "south"
+      },
+      {
+        "id": 224.0,
+        "name": null,
+        "amount": 107.0,
+        "day": "2024-09-01",
+        "group": "east"
+      },
+      {
+        "id": 225.0,
+        "name": "name 075",
+        "amount": null,
+        "day": "2024-10-02",
+        "group": "north"
+      },
+      {
+        "id": 226.0,
+        "name": "name 112",
+        "amount": 86.75,
+        "day": "2024-11-03",
+        "group": "south"
+      },
+      {
+        "id": 227.0,
+        "name": "name 149",
+        "amount": 76.625,
+        "day": "2024-12-04",
+        "group": "east"
+      },
+      {
+        "id": 228.0,
+        "name": "name 186",
+        "amount": 66.5,
+        "day": "2024-01-05",
+        "group": "north"
+      },
+      {
+        "id": 229.0,
+        "name": "name 223",
+        "amount": 56.375,
+        "day": "2024-02-06",
+        "group": "south"
+      },
+      {
+        "id": 230.0,
+        "name": "name 010",
+        "amount": null,
+        "day": "2024-03-07",
+        "group": "east"
+      },
+      {
+        "id": 231.0,
+        "name": null,
+        "amount": 36.125,
+        "day": "2024-04-08",
+        "group": "north"
+      },
+      {
+        "id": 232.0,
+        "name": "name 084",
+        "amount": 26.0,
+        "day": "2024-05-09",
+        "group": "south"
+      },
+      {
+        "id": 233.0,
+        "name": "name 121",
+        "amount": 15.875,
+        "day": "2024-06-10",
+        "group": "east"
+      },
+      {
+        "id": 234.0,
+        "name": "name 158",
+        "amount": 5.75,
+        "day": "2024-07-11",
+        "group": "north"
+      },
+      {
+        "id": 235.0,
+        "name": "name 195",
+        "amount": null,
+        "day": "2024-08-12",
+        "group": "south"
+      },
+      {
+        "id": 236.0,
+        "name": "name 232",
+        "amount": 110.5,
+        "day": "2024-09-13",
+        "group": "east"
+      },
+      {
+        "id": 237.0,
+        "name": "name 019",
+        "amount": 100.375,
+        "day": "2024-10-14",
+        "group": "north"
+      },
+      {
+        "id": 238.0,
+        "name": null,
+        "amount": 90.25,
+        "day": "2024-11-15",
+        "group": "south"
+      },
+      {
+        "id": 239.0,
+        "name": "name 093",
+        "amount": 80.125,
+        "day": "2024-12-16",
+        "group": "east"
+      },
+      {
+        "id": 240.0,
+        "name": "name 130",
+        "amount": null,
+        "day": "2024-01-17",
+        "group": "north"
+      },
+      {
+        "id": 241.0,
+        "name": "name 167",
+        "amount": 59.875,
+        "day": "2024-02-18",
+        "group": "south"
+      },
+      {
+        "id": 242.0,
+        "name": "name 204",
+        "amount": 49.75,
+        "day": "2024-03-19",
+        "group": "east"
+      },
+      {
+        "id": 243.0,
+        "name": "name 241",
+        "amount": 39.625,
+        "day": "2024-04-20",
+        "group": "north"
+      },
+      {
+        "id": 244.0,
+        "name": "name 028",
+        "amount": 29.5,
+        "day": "2024-05-21",
+        "group": "south"
+      },
+      {
+        "id": 245.0,
+        "name": null,
+        "amount": null,
+        "day": "2024-06-22",
+        "group": "east"
+      },
+      {
+        "id": 246.0,
+        "name": "name 102",
+        "amount": 9.25,
+        "day": "2024-07-23",
+        "group": "north"
+      },
+      {
+        "id": 247.0,
+        "name": "name 139",
+        "amount": 124.125,
+        "day": "2024-08-24",
+        "group": "south"
+      },
+      {
+        "id": 248.0,
+        "name": "name 176",
+        "amount": 114.0,
+        "day": "2024-09-25",
+        "group": "east"
+      },
+      {
+        "id": 249.0,
+        "name": "name 213",
+        "amount": 103.875,
+        "day": "2024-10-26",
+        "group": "north"
+      },
+      {
+        "id": 250.0,
+        "name": "name 000",
+        "amount": null,
+        "day": "2024-11-27",
+        "group": "south"
+      }
+    ]
+  },
+  "page: sorted by amount desc, page 2": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.14
+      },
+      {
+        "name": "amount",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.2
+      },
+      {
+        "name": "day",
+        "type": "DATE",
+        "numeric": false,
+        "profile_kind": "date",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "group",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      }
+    ],
+    "page": 2,
+    "page_size": 100,
+    "total_rows": 250,
+    "total_pages": 3,
+    "sql": "SELECT * EXCLUDE (\"__quark_position\") FROM (SELECT * FROM (SELECT row_number() OVER () AS \"__quark_position\", * FROM \"main\".\"Mixed\")) ORDER BY \"amount\" DESC, \"__quark_position\" ASC",
+    "rows": [
+      {
+        "id": 142.0,
+        "name": "name 004",
+        "amount": 62.25,
+        "day": "2024-11-03",
+        "group": "south"
+      },
+      {
+        "id": 68.0,
+        "name": "name 016",
+        "amount": 61.5,
+        "day": "2024-09-13",
+        "group": "east"
+      },
+      {
+        "id": 31.0,
+        "name": "name 147",
+        "amount": 61.125,
+        "day": "2024-08-04",
+        "group": "south"
+      },
+      {
+        "id": 241.0,
+        "name": "name 167",
+        "amount": 59.875,
+        "day": "2024-02-18",
+        "group": "south"
+      },
+      {
+        "id": 204.0,
+        "name": "name 048",
+        "amount": 59.5,
+        "day": "2024-01-09",
+        "group": "north"
+      },
+      {
+        "id": 167.0,
+        "name": "name 179",
+        "amount": 59.125,
+        "day": "2024-12-28",
+        "group": "east"
+      },
+      {
+        "id": 93.0,
+        "name": "name 191",
+        "amount": 58.375,
+        "day": "2024-10-10",
+        "group": "north"
+      },
+      {
+        "id": 56.0,
+        "name": null,
+        "amount": 58.0,
+        "day": "2024-09-01",
+        "group": "east"
+      },
+      {
+        "id": 19.0,
+        "name": "name 203",
+        "amount": 57.625,
+        "day": "2024-08-20",
+        "group": "south"
+      },
+      {
+        "id": 229.0,
+        "name": "name 223",
+        "amount": 56.375,
+        "day": "2024-02-06",
+        "group": "south"
+      },
+      {
+        "id": 192.0,
+        "name": "name 104",
+        "amount": 56.0,
+        "day": "2024-01-25",
+        "group": "north"
+      },
+      {
+        "id": 118.0,
+        "name": "name 116",
+        "amount": 55.25,
+        "day": "2024-11-07",
+        "group": "south"
+      },
+      {
+        "id": 81.0,
+        "name": "name 247",
+        "amount": 54.875,
+        "day": "2024-10-26",
+        "group": "north"
+      },
+      {
+        "id": 44.0,
+        "name": "name 128",
+        "amount": 54.5,
+        "day": "2024-09-17",
+        "group": "east"
+      },
+      {
+        "id": 7.0,
+        "name": null,
+        "amount": 54.125,
+        "day": "2024-08-08",
+        "group": "south"
+      },
+      {
+        "id": 217.0,
+        "name": null,
+        "amount": 52.875,
+        "day": "2024-02-22",
+        "group": "south"
+      },
+      {
+        "id": 143.0,
+        "name": "name 041",
+        "amount": 52.125,
+        "day": "2024-12-04",
+        "group": "east"
+      },
+      {
+        "id": 106.0,
+        "name": "name 172",
+        "amount": 51.75,
+        "day": "2024-11-23",
+        "group": "south"
+      },
+      {
+        "id": 69.0,
+        "name": "name 053",
+        "amount": 51.375,
+        "day": "2024-10-14",
+        "group": "north"
+      },
+      {
+        "id": 32.0,
+        "name": "name 184",
+        "amount": 51.0,
+        "day": "2024-09-05",
+        "group": "east"
+      },
+      {
+        "id": 242.0,
+        "name": "name 204",
+        "amount": 49.75,
+        "day": "2024-03-19",
+        "group": "east"
+      },
+      {
+        "id": 168.0,
+        "name": null,
+        "amount": 49.0,
+        "day": "2024-01-01",
+        "group": "north"
+      },
+      {
+        "id": 131.0,
+        "name": "name 097",
+        "amount": 48.625,
+        "day": "2024-12-20",
+        "group": "east"
+      },
+      {
+        "id": 94.0,
+        "name": "name 228",
+        "amount": 48.25,
+        "day": "2024-11-11",
+        "group": "south"
+      },
+      {
+        "id": 57.0,
+        "name": "name 109",
+        "amount": 47.875,
+        "day": "2024-10-02",
+        "group": "north"
+      },
+      {
+        "id": 193.0,
+        "name": "name 141",
+        "amount": 45.875,
+        "day": "2024-02-26",
+        "group": "south"
+      },
+      {
+        "id": 156.0,
+        "name": "name 022",
+        "amount": 45.5,
+        "day": "2024-01-17",
+        "group": "north"
+      },
+      {
+        "id": 119.0,
+        "name": null,
+        "amount": 45.125,
+        "day": "2024-12-08",
+        "group": "east"
+      },
+      {
+        "id": 82.0,
+        "name": "name 034",
+        "amount": 44.75,
+        "day": "2024-11-27",
+        "group": "south"
+      },
+      {
+        "id": 8.0,
+        "name": "name 046",
+        "amount": 44.0,
+        "day": "2024-09-09",
+        "group": "east"
+      },
+      {
+        "id": 218.0,
+        "name": "name 066",
+        "amount": 42.75,
+        "day": "2024-03-23",
+        "group": "east"
+      },
+      {
+        "id": 181.0,
+        "name": "name 197",
+        "amount": 42.375,
+        "day": "2024-02-14",
+        "group": "south"
+      },
+      {
+        "id": 144.0,
+        "name": "name 078",
+        "amount": 42.0,
+        "day": "2024-01-05",
+        "group": "north"
+      },
+      {
+        "id": 107.0,
+        "name": "name 209",
+        "amount": 41.625,
+        "day": "2024-12-24",
+        "group": "east"
+      },
+      {
+        "id": 33.0,
+        "name": "name 221",
+        "amount": 40.875,
+        "day": "2024-10-06",
+        "group": "north"
+      },
+      {
+        "id": 243.0,
+        "name": "name 241",
+        "amount": 39.625,
+        "day": "2024-04-20",
+        "group": "north"
+      },
+      {
+        "id": 206.0,
+        "name": "name 122",
+        "amount": 39.25,
+        "day": "2024-03-11",
+        "group": "east"
+      },
+      {
+        "id": 169.0,
+        "name": "name 003",
+        "amount": 38.875,
+        "day": "2024-02-02",
+        "group": "south"
+      },
+      {
+        "id": 132.0,
+        "name": "name 134",
+        "amount": 38.5,
+        "day": "2024-01-21",
+        "group": "north"
+      },
+      {
+        "id": 58.0,
+        "name": "name 146",
+        "amount": 37.75,
+        "day": "2024-11-03",
+        "group": "south"
+      },
+      {
+        "id": 21.0,
+        "name": null,
+        "amount": 37.375,
+        "day": "2024-10-22",
+        "group": "north"
+      },
+      {
+        "id": 231.0,
+        "name": null,
+        "amount": 36.125,
+        "day": "2024-04-08",
+        "group": "north"
+      },
+      {
+        "id": 194.0,
+        "name": "name 178",
+        "amount": 35.75,
+        "day": "2024-03-27",
+        "group": "east"
+      },
+      {
+        "id": 157.0,
+        "name": "name 059",
+        "amount": 35.375,
+        "day": "2024-02-18",
+        "group": "south"
+      },
+      {
+        "id": 83.0,
+        "name": "name 071",
+        "amount": 34.625,
+        "day": "2024-12-28",
+        "group": "east"
+      },
+      {
+        "id": 46.0,
+        "name": "name 202",
+        "amount": 34.25,
+        "day": "2024-11-19",
+        "group": "south"
+      },
+      {
+        "id": 9.0,
+        "name": "name 083",
+        "amount": 33.875,
+        "day": "2024-10-10",
+        "group": "north"
+      },
+      {
+        "id": 219.0,
+        "name": "name 103",
+        "amount": 32.625,
+        "day": "2024-04-24",
+        "group": "north"
+      },
+      {
+        "id": 182.0,
+        "name": null,
+        "amount": 32.25,
+        "day": "2024-03-15",
+        "group": "east"
+      },
+      {
+        "id": 108.0,
+        "name": "name 246",
+        "amount": 31.5,
+        "day": "2024-01-25",
+        "group": "north"
+      },
+      {
+        "id": 71.0,
+        "name": "name 127",
+        "amount": 31.125,
+        "day": "2024-12-16",
+        "group": "east"
+      },
+      {
+        "id": 34.0,
+        "name": "name 008",
+        "amount": 30.75,
+        "day": "2024-11-07",
+        "group": "south"
+      },
+      {
+        "id": 244.0,
+        "name": "name 028",
+        "amount": 29.5,
+        "day": "2024-05-21",
+        "group": "south"
+      },
+      {
+        "id": 207.0,
+        "name": "name 159",
+        "amount": 29.125,
+        "day": "2024-04-12",
+        "group": "north"
+      },
+      {
+        "id": 133.0,
+        "name": null,
+        "amount": 28.375,
+        "day": "2024-02-22",
+        "group": "south"
+      },
+      {
+        "id": 96.0,
+        "name": "name 052",
+        "amount": 28.0,
+        "day": "2024-01-13",
+        "group": "north"
+      },
+      {
+        "id": 59.0,
+        "name": "name 183",
+        "amount": 27.625,
+        "day": "2024-12-04",
+        "group": "east"
+      },
+      {
+        "id": 22.0,
+        "name": "name 064",
+        "amount": 27.25,
+        "day": "2024-11-23",
+        "group": "south"
+      },
+      {
+        "id": 232.0,
+        "name": "name 084",
+        "amount": 26.0,
+        "day": "2024-05-09",
+        "group": "south"
+      },
+      {
+        "id": 158.0,
+        "name": "name 096",
+        "amount": 25.25,
+        "day": "2024-03-19",
+        "group": "east"
+      },
+      {
+        "id": 121.0,
+        "name": "name 227",
+        "amount": 24.875,
+        "day": "2024-02-10",
+        "group": "south"
+      },
+      {
+        "id": 84.0,
+        "name": null,
+        "amount": 24.5,
+        "day": "2024-01-01",
+        "group": "north"
+      },
+      {
+        "id": 47.0,
+        "name": "name 239",
+        "amount": 24.125,
+        "day": "2024-12-20",
+        "group": "east"
+      },
+      {
+        "id": 183.0,
+        "name": "name 021",
+        "amount": 22.125,
+        "day": "2024-04-16",
+        "group": "north"
+      },
+      {
+        "id": 146.0,
+        "name": "name 152",
+        "amount": 21.75,
+        "day": "2024-03-07",
+        "group": "east"
+      },
+      {
+        "id": 109.0,
+        "name": "name 033",
+        "amount": 21.375,
+        "day": "2024-02-26",
+        "group": "south"
+      },
+      {
+        "id": 72.0,
+        "name": "name 164",
+        "amount": 21.0,
+        "day": "2024-01-17",
+        "group": "north"
+      },
+      {
+        "id": 208.0,
+        "name": "name 196",
+        "amount": 19.0,
+        "day": "2024-05-13",
+        "group": "south"
+      },
+      {
+        "id": 171.0,
+        "name": "name 077",
+        "amount": 18.625,
+        "day": "2024-04-04",
+        "group": "north"
+      },
+      {
+        "id": 134.0,
+        "name": "name 208",
+        "amount": 18.25,
+        "day": "2024-03-23",
+        "group": "east"
+      },
+      {
+        "id": 97.0,
+        "name": "name 089",
+        "amount": 17.875,
+        "day": "2024-02-14",
+        "group": "south"
+      },
+      {
+        "id": 23.0,
+        "name": "name 101",
+        "amount": 17.125,
+        "day": "2024-12-24",
+        "group": "east"
+      },
+      {
+        "id": 233.0,
+        "name": "name 121",
+        "amount": 15.875,
+        "day": "2024-06-10",
+        "group": "east"
+      },
+      {
+        "id": 196.0,
+        "name": null,
+        "amount": 15.5,
+        "day": "2024-05-01",
+        "group": "south"
+      },
+      {
+        "id": 159.0,
+        "name": "name 133",
+        "amount": 15.125,
+        "day": "2024-04-20",
+        "group": "north"
+      },
+      {
+        "id": 122.0,
+        "name": "name 014",
+        "amount": 14.75,
+        "day": "2024-03-11",
+        "group": "east"
+      },
+      {
+        "id": 48.0,
+        "name": "name 026",
+        "amount": 14.0,
+        "day": "2024-01-21",
+        "group": "north"
+      },
+      {
+        "id": 11.0,
+        "name": "name 157",
+        "amount": 13.625,
+        "day": "2024-12-12",
+        "group": "east"
+      },
+      {
+        "id": 221.0,
+        "name": "name 177",
+        "amount": 12.375,
+        "day": "2024-06-26",
+        "group": "east"
+      },
+      {
+        "id": 184.0,
+        "name": "name 058",
+        "amount": 12.0,
+        "day": "2024-05-17",
+        "group": "south"
+      },
+      {
+        "id": 147.0,
+        "name": null,
+        "amount": 11.625,
+        "day": "2024-04-08",
+        "group": "north"
+      },
+      {
+        "id": 73.0,
+        "name": "name 201",
+        "amount": 10.875,
+        "day": "2024-02-18",
+        "group": "south"
+      },
+      {
+        "id": 36.0,
+        "name": "name 082",
+        "amount": 10.5,
+        "day": "2024-01-09",
+        "group": "north"
+      },
+      {
+        "id": 246.0,
+        "name": "name 102",
+        "amount": 9.25,
+        "day": "2024-07-23",
+        "group": "north"
+      },
+      {
+        "id": 209.0,
+        "name": "name 233",
+        "amount": 8.875,
+        "day": "2024-06-14",
+        "group": "east"
+      },
+      {
+        "id": 172.0,
+        "name": "name 114",
+        "amount": 8.5,
+        "day": "2024-05-05",
+        "group": "south"
+      },
+      {
+        "id": 98.0,
+        "name": null,
+        "amount": 7.75,
+        "day": "2024-03-15",
+        "group": "east"
+      },
+      {
+        "id": 61.0,
+        "name": "name 007",
+        "amount": 7.375,
+        "day": "2024-02-06",
+        "group": "south"
+      },
+      {
+        "id": 24.0,
+        "name": "name 138",
+        "amount": 7.0,
+        "day": "2024-01-25",
+        "group": "north"
+      },
+      {
+        "id": 234.0,
+        "name": "name 158",
+        "amount": 5.75,
+        "day": "2024-07-11",
+        "group": "north"
+      },
+      {
+        "id": 197.0,
+        "name": "name 039",
+        "amount": 5.375,
+        "day": "2024-06-02",
+        "group": "east"
+      },
+      {
+        "id": 123.0,
+        "name": "name 051",
+        "amount": 4.625,
+        "day": "2024-04-12",
+        "group": "north"
+      },
+      {
+        "id": 86.0,
+        "name": "name 182",
+        "amount": 4.25,
+        "day": "2024-03-03",
+        "group": "east"
+      },
+      {
+        "id": 49.0,
+        "name": null,
+        "amount": 3.875,
+        "day": "2024-02-22",
+        "group": "south"
+      },
+      {
+        "id": 12.0,
+        "name": "name 194",
+        "amount": 3.5,
+        "day": "2024-01-13",
+        "group": "north"
+      },
+      {
+        "id": 222.0,
+        "name": "name 214",
+        "amount": 2.25,
+        "day": "2024-07-27",
+        "group": "north"
+      },
+      {
+        "id": 148.0,
+        "name": "name 226",
+        "amount": 1.5,
+        "day": "2024-05-09",
+        "group": "south"
+      },
+      {
+        "id": 111.0,
+        "name": "name 107",
+        "amount": 1.125,
+        "day": "2024-04-28",
+        "group": "north"
+      },
+      {
+        "id": 74.0,
+        "name": "name 238",
+        "amount": 0.75,
+        "day": "2024-03-19",
+        "group": "east"
+      },
+      {
+        "id": 37.0,
+        "name": "name 119",
+        "amount": 0.375,
+        "day": "2024-02-10",
+        "group": "south"
+      }
+    ]
+  },
+  "page: filtered amount > 60": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.13592233009708737
+      },
+      {
+        "name": "amount",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "day",
+        "type": "DATE",
+        "numeric": false,
+        "profile_kind": "date",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "group",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      }
+    ],
+    "page": 1,
+    "page_size": 100,
+    "total_rows": 103,
+    "total_pages": 2,
+    "sql": "SELECT * FROM (SELECT * FROM \"main\".\"Mixed\" WHERE \"amount\" > 60)",
+    "rows": [
+      {
+        "id": 1.0,
+        "name": "name 037",
+        "amount": 114.875,
+        "day": "2024-02-02",
+        "group": "south"
+      },
+      {
+        "id": 2.0,
+        "name": "name 074",
+        "amount": 104.75,
+        "day": "2024-03-03",
+        "group": "east"
+      },
+      {
+        "id": 3.0,
+        "name": "name 111",
+        "amount": 94.625,
+        "day": "2024-04-04",
+        "group": "north"
+      },
+      {
+        "id": 4.0,
+        "name": "name 148",
+        "amount": 84.5,
+        "day": "2024-05-05",
+        "group": "south"
+      },
+      {
+        "id": 6.0,
+        "name": "name 222",
+        "amount": 64.25,
+        "day": "2024-07-07",
+        "group": "north"
+      },
+      {
+        "id": 13.0,
+        "name": "name 231",
+        "amount": 118.375,
+        "day": "2024-02-14",
+        "group": "south"
+      },
+      {
+        "id": 14.0,
+        "name": null,
+        "amount": 108.25,
+        "day": "2024-03-15",
+        "group": "east"
+      },
+      {
+        "id": 16.0,
+        "name": "name 092",
+        "amount": 88.0,
+        "day": "2024-05-17",
+        "group": "south"
+      },
+      {
+        "id": 17.0,
+        "name": "name 129",
+        "amount": 77.875,
+        "day": "2024-06-18",
+        "group": "east"
+      },
+      {
+        "id": 18.0,
+        "name": "name 166",
+        "amount": 67.75,
+        "day": "2024-07-19",
+        "group": "north"
+      },
+      {
+        "id": 26.0,
+        "name": "name 212",
+        "amount": 111.75,
+        "day": "2024-03-27",
+        "group": "east"
+      },
+      {
+        "id": 27.0,
+        "name": "name 249",
+        "amount": 101.625,
+        "day": "2024-04-28",
+        "group": "north"
+      },
+      {
+        "id": 28.0,
+        "name": null,
+        "amount": 91.5,
+        "day": "2024-05-01",
+        "group": "south"
+      },
+      {
+        "id": 29.0,
+        "name": "name 073",
+        "amount": 81.375,
+        "day": "2024-06-02",
+        "group": "east"
+      },
+      {
+        "id": 31.0,
+        "name": "name 147",
+        "amount": 61.125,
+        "day": "2024-08-04",
+        "group": "south"
+      },
+      {
+        "id": 38.0,
+        "name": "name 156",
+        "amount": 115.25,
+        "day": "2024-03-11",
+        "group": "east"
+      },
+      {
+        "id": 39.0,
+        "name": "name 193",
+        "amount": 105.125,
+        "day": "2024-04-12",
+        "group": "north"
+      },
+      {
+        "id": 41.0,
+        "name": "name 017",
+        "amount": 84.875,
+        "day": "2024-06-14",
+        "group": "east"
+      },
+      {
+        "id": 42.0,
+        "name": null,
+        "amount": 74.75,
+        "day": "2024-07-15",
+        "group": "north"
+      },
+      {
+        "id": 43.0,
+        "name": "name 091",
+        "amount": 64.625,
+        "day": "2024-08-16",
+        "group": "south"
+      },
+      {
+        "id": 51.0,
+        "name": "name 137",
+        "amount": 108.625,
+        "day": "2024-04-24",
+        "group": "north"
+      },
+      {
+        "id": 52.0,
+        "name": "name 174",
+        "amount": 98.5,
+        "day": "2024-05-25",
+        "group": "south"
+      },
+      {
+        "id": 53.0,
+        "name": "name 211",
+        "amount": 88.375,
+        "day": "2024-06-26",
+        "group": "east"
+      },
+      {
+        "id": 54.0,
+        "name": "name 248",
+        "amount": 78.25,
+        "day": "2024-07-27",
+        "group": "north"
+      },
+      {
+        "id": 62.0,
+        "name": "name 044",
+        "amount": 122.25,
+        "day": "2024-03-07",
+        "group": "east"
+      },
+      {
+        "id": 63.0,
+        "name": null,
+        "amount": 112.125,
+        "day": "2024-04-08",
+        "group": "north"
+      },
+      {
+        "id": 64.0,
+        "name": "name 118",
+        "amount": 102.0,
+        "day": "2024-05-09",
+        "group": "south"
+      },
+      {
+        "id": 66.0,
+        "name": "name 192",
+        "amount": 81.75,
+        "day": "2024-07-11",
+        "group": "north"
+      },
+      {
+        "id": 67.0,
+        "name": "name 229",
+        "amount": 71.625,
+        "day": "2024-08-12",
+        "group": "south"
+      },
+      {
+        "id": 68.0,
+        "name": "name 016",
+        "amount": 61.5,
+        "day": "2024-09-13",
+        "group": "east"
+      },
+      {
+        "id": 76.0,
+        "name": "name 062",
+        "amount": 105.5,
+        "day": "2024-05-21",
+        "group": "south"
+      },
+      {
+        "id": 77.0,
+        "name": null,
+        "amount": 95.375,
+        "day": "2024-06-22",
+        "group": "east"
+      },
+      {
+        "id": 78.0,
+        "name": "name 136",
+        "amount": 85.25,
+        "day": "2024-07-23",
+        "group": "north"
+      },
+      {
+        "id": 79.0,
+        "name": "name 173",
+        "amount": 75.125,
+        "day": "2024-08-24",
+        "group": "south"
+      },
+      {
+        "id": 87.0,
+        "name": "name 219",
+        "amount": 119.125,
+        "day": "2024-04-04",
+        "group": "north"
+      },
+      {
+        "id": 88.0,
+        "name": "name 006",
+        "amount": 109.0,
+        "day": "2024-05-05",
+        "group": "south"
+      },
+      {
+        "id": 89.0,
+        "name": "name 043",
+        "amount": 98.875,
+        "day": "2024-06-06",
+        "group": "east"
+      },
+      {
+        "id": 91.0,
+        "name": null,
+        "amount": 78.625,
+        "day": "2024-08-08",
+        "group": "south"
+      },
+      {
+        "id": 92.0,
+        "name": "name 154",
+        "amount": 68.5,
+        "day": "2024-09-09",
+        "group": "east"
+      },
+      {
+        "id": 99.0,
+        "name": "name 163",
+        "amount": 122.625,
+        "day": "2024-04-16",
+        "group": "north"
+      },
+      {
+        "id": 101.0,
+        "name": "name 237",
+        "amount": 102.375,
+        "day": "2024-06-18",
+        "group": "east"
+      },
+      {
+        "id": 102.0,
+        "name": "name 024",
+        "amount": 92.25,
+        "day": "2024-07-19",
+        "group": "north"
+      },
+      {
+        "id": 103.0,
+        "name": "name 061",
+        "amount": 82.125,
+        "day": "2024-08-20",
+        "group": "south"
+      },
+      {
+        "id": 104.0,
+        "name": "name 098",
+        "amount": 72.0,
+        "day": "2024-09-21",
+        "group": "east"
+      },
+      {
+        "id": 112.0,
+        "name": null,
+        "amount": 116.0,
+        "day": "2024-05-01",
+        "group": "south"
+      },
+      {
+        "id": 113.0,
+        "name": "name 181",
+        "amount": 105.875,
+        "day": "2024-06-02",
+        "group": "east"
+      },
+      {
+        "id": 114.0,
+        "name": "name 218",
+        "amount": 95.75,
+        "day": "2024-07-03",
+        "group": "north"
+      },
+      {
+        "id": 116.0,
+        "name": "name 042",
+        "amount": 75.5,
+        "day": "2024-09-05",
+        "group": "east"
+      },
+      {
+        "id": 117.0,
+        "name": "name 079",
+        "amount": 65.375,
+        "day": "2024-10-06",
+        "group": "north"
+      },
+      {
+        "id": 124.0,
+        "name": "name 088",
+        "amount": 119.5,
+        "day": "2024-05-13",
+        "group": "south"
+      },
+      {
+        "id": 126.0,
+        "name": null,
+        "amount": 99.25,
+        "day": "2024-07-15",
+        "group": "north"
+      },
+      {
+        "id": 127.0,
+        "name": "name 199",
+        "amount": 89.125,
+        "day": "2024-08-16",
+        "group": "south"
+      },
+      {
+        "id": 128.0,
+        "name": "name 236",
+        "amount": 79.0,
+        "day": "2024-09-17",
+        "group": "east"
+      },
+      {
+        "id": 129.0,
+        "name": "name 023",
+        "amount": 68.875,
+        "day": "2024-10-18",
+        "group": "north"
+      },
+      {
+        "id": 136.0,
+        "name": "name 032",
+        "amount": 123.0,
+        "day": "2024-05-25",
+        "group": "south"
+      },
+      {
+        "id": 137.0,
+        "name": "name 069",
+        "amount": 112.875,
+        "day": "2024-06-26",
+        "group": "east"
+      },
+      {
+        "id": 138.0,
+        "name": "name 106",
+        "amount": 102.75,
+        "day": "2024-07-27",
+        "group": "north"
+      },
+      {
+        "id": 139.0,
+        "name": "name 143",
+        "amount": 92.625,
+        "day": "2024-08-28",
+        "group": "south"
+      },
+      {
+        "id": 141.0,
+        "name": "name 217",
+        "amount": 72.375,
+        "day": "2024-10-02",
+        "group": "north"
+      },
+      {
+        "id": 142.0,
+        "name": "name 004",
+        "amount": 62.25,
+        "day": "2024-11-03",
+        "group": "south"
+      },
+      {
+        "id": 149.0,
+        "name": "name 013",
+        "amount": 116.375,
+        "day": "2024-06-10",
+        "group": "east"
+      },
+      {
+        "id": 151.0,
+        "name": "name 087",
+        "amount": 96.125,
+        "day": "2024-08-12",
+        "group": "south"
+      },
+      {
+        "id": 152.0,
+        "name": "name 124",
+        "amount": 86.0,
+        "day": "2024-09-13",
+        "group": "east"
+      },
+      {
+        "id": 153.0,
+        "name": "name 161",
+        "amount": 75.875,
+        "day": "2024-10-14",
+        "group": "north"
+      },
+      {
+        "id": 154.0,
+        "name": null,
+        "amount": 65.75,
+        "day": "2024-11-15",
+        "group": "south"
+      },
+      {
+        "id": 161.0,
+        "name": null,
+        "amount": 119.875,
+        "day": "2024-06-22",
+        "group": "east"
+      },
+      {
+        "id": 162.0,
+        "name": "name 244",
+        "amount": 109.75,
+        "day": "2024-07-23",
+        "group": "north"
+      },
+      {
+        "id": 163.0,
+        "name": "name 031",
+        "amount": 99.625,
+        "day": "2024-08-24",
+        "group": "south"
+      },
+      {
+        "id": 164.0,
+        "name": "name 068",
+        "amount": 89.5,
+        "day": "2024-09-25",
+        "group": "east"
+      },
+      {
+        "id": 166.0,
+        "name": "name 142",
+        "amount": 69.25,
+        "day": "2024-11-27",
+        "group": "south"
+      },
+      {
+        "id": 173.0,
+        "name": "name 151",
+        "amount": 123.375,
+        "day": "2024-06-06",
+        "group": "east"
+      },
+      {
+        "id": 174.0,
+        "name": "name 188",
+        "amount": 113.25,
+        "day": "2024-07-07",
+        "group": "north"
+      },
+      {
+        "id": 176.0,
+        "name": "name 012",
+        "amount": 93.0,
+        "day": "2024-09-09",
+        "group": "east"
+      },
+      {
+        "id": 177.0,
+        "name": "name 049",
+        "amount": 82.875,
+        "day": "2024-10-10",
+        "group": "north"
+      },
+      {
+        "id": 178.0,
+        "name": "name 086",
+        "amount": 72.75,
+        "day": "2024-11-11",
+        "group": "south"
+      },
+      {
+        "id": 179.0,
+        "name": "name 123",
+        "amount": 62.625,
+        "day": "2024-12-12",
+        "group": "east"
+      },
+      {
+        "id": 186.0,
+        "name": "name 132",
+        "amount": 116.75,
+        "day": "2024-07-19",
+        "group": "north"
+      },
+      {
+        "id": 187.0,
+        "name": "name 169",
+        "amount": 106.625,
+        "day": "2024-08-20",
+        "group": "south"
+      },
+      {
+        "id": 188.0,
+        "name": "name 206",
+        "amount": 96.5,
+        "day": "2024-09-21",
+        "group": "east"
+      },
+      {
+        "id": 189.0,
+        "name": null,
+        "amount": 86.375,
+        "day": "2024-10-22",
+        "group": "north"
+      },
+      {
+        "id": 191.0,
+        "name": "name 067",
+        "amount": 66.125,
+        "day": "2024-12-24",
+        "group": "east"
+      },
+      {
+        "id": 198.0,
+        "name": "name 076",
+        "amount": 120.25,
+        "day": "2024-07-03",
+        "group": "north"
+      },
+      {
+        "id": 199.0,
+        "name": "name 113",
+        "amount": 110.125,
+        "day": "2024-08-04",
+        "group": "south"
+      },
+      {
+        "id": 201.0,
+        "name": "name 187",
+        "amount": 89.875,
+        "day": "2024-10-06",
+        "group": "north"
+      },
+      {
+        "id": 202.0,
+        "name": "name 224",
+        "amount": 79.75,
+        "day": "2024-11-07",
+        "group": "south"
+      },
+      {
+        "id": 203.0,
+        "name": null,
+        "amount": 69.625,
+        "day": "2024-12-08",
+        "group": "east"
+      },
+      {
+        "id": 211.0,
+        "name": "name 057",
+        "amount": 113.625,
+        "day": "2024-08-16",
+        "group": "south"
+      },
+      {
+        "id": 212.0,
+        "name": "name 094",
+        "amount": 103.5,
+        "day": "2024-09-17",
+        "group": "east"
+      },
+      {
+        "id": 213.0,
+        "name": "name 131",
+        "amount": 93.375,
+        "day": "2024-10-18",
+        "group": "north"
+      },
+      {
+        "id": 214.0,
+        "name": "name 168",
+        "amount": 83.25,
+        "day": "2024-11-19",
+        "group": "south"
+      },
+      {
+        "id": 216.0,
+        "name": "name 242",
+        "amount": 63.0,
+        "day": "2024-01-21",
+        "group": "north"
+      },
+      {
+        "id": 223.0,
+        "name": "name 001",
+        "amount": 117.125,
+        "day": "2024-08-28",
+        "group": "south"
+      },
+      {
+        "id": 224.0,
+        "name": null,
+        "amount": 107.0,
+        "day": "2024-09-01",
+        "group": "east"
+      },
+      {
+        "id": 226.0,
+        "name": "name 112",
+        "amount": 86.75,
+        "day": "2024-11-03",
+        "group": "south"
+      },
+      {
+        "id": 227.0,
+        "name": "name 149",
+        "amount": 76.625,
+        "day": "2024-12-04",
+        "group": "east"
+      },
+      {
+        "id": 228.0,
+        "name": "name 186",
+        "amount": 66.5,
+        "day": "2024-01-05",
+        "group": "north"
+      },
+      {
+        "id": 236.0,
+        "name": "name 232",
+        "amount": 110.5,
+        "day": "2024-09-13",
+        "group": "east"
+      },
+      {
+        "id": 237.0,
+        "name": "name 019",
+        "amount": 100.375,
+        "day": "2024-10-14",
+        "group": "north"
+      },
+      {
+        "id": 238.0,
+        "name": null,
+        "amount": 90.25,
+        "day": "2024-11-15",
+        "group": "south"
+      },
+      {
+        "id": 239.0,
+        "name": "name 093",
+        "amount": 80.125,
+        "day": "2024-12-16",
+        "group": "east"
+      }
+    ]
+  },
+  "page: filtered and sorted by name": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.13253012048192772
+      },
+      {
+        "name": "amount",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.1927710843373494
+      },
+      {
+        "name": "day",
+        "type": "DATE",
+        "numeric": false,
+        "profile_kind": "date",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "group",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      }
+    ],
+    "page": 1,
+    "page_size": 50,
+    "total_rows": 83,
+    "total_pages": 2,
+    "sql": "SELECT * EXCLUDE (\"__quark_position\") FROM (SELECT * FROM (SELECT row_number() OVER () AS \"__quark_position\", * FROM \"main\".\"Mixed\" WHERE \"group\" = 'north')) ORDER BY \"name\" ASC, \"__quark_position\" ASC",
+    "rows": [
+      {
+        "id": 237.0,
+        "name": "name 019",
+        "amount": 100.375,
+        "day": "2024-10-14",
+        "group": "north"
+      },
+      {
+        "id": 183.0,
+        "name": "name 021",
+        "amount": 22.125,
+        "day": "2024-04-16",
+        "group": "north"
+      },
+      {
+        "id": 156.0,
+        "name": "name 022",
+        "amount": 45.5,
+        "day": "2024-01-17",
+        "group": "north"
+      },
+      {
+        "id": 129.0,
+        "name": "name 023",
+        "amount": 68.875,
+        "day": "2024-10-18",
+        "group": "north"
+      },
+      {
+        "id": 102.0,
+        "name": "name 024",
+        "amount": 92.25,
+        "day": "2024-07-19",
+        "group": "north"
+      },
+      {
+        "id": 75.0,
+        "name": "name 025",
+        "amount": null,
+        "day": "2024-04-20",
+        "group": "north"
+      },
+      {
+        "id": 48.0,
+        "name": "name 026",
+        "amount": 14.0,
+        "day": "2024-01-21",
+        "group": "north"
+      },
+      {
+        "id": 204.0,
+        "name": "name 048",
+        "amount": 59.5,
+        "day": "2024-01-09",
+        "group": "north"
+      },
+      {
+        "id": 177.0,
+        "name": "name 049",
+        "amount": 82.875,
+        "day": "2024-10-10",
+        "group": "north"
+      },
+      {
+        "id": 150.0,
+        "name": "name 050",
+        "amount": null,
+        "day": "2024-07-11",
+        "group": "north"
+      },
+      {
+        "id": 123.0,
+        "name": "name 051",
+        "amount": 4.625,
+        "day": "2024-04-12",
+        "group": "north"
+      },
+      {
+        "id": 96.0,
+        "name": "name 052",
+        "amount": 28.0,
+        "day": "2024-01-13",
+        "group": "north"
+      },
+      {
+        "id": 69.0,
+        "name": "name 053",
+        "amount": 51.375,
+        "day": "2024-10-14",
+        "group": "north"
+      },
+      {
+        "id": 15.0,
+        "name": "name 055",
+        "amount": null,
+        "day": "2024-04-16",
+        "group": "north"
+      },
+      {
+        "id": 225.0,
+        "name": "name 075",
+        "amount": null,
+        "day": "2024-10-02",
+        "group": "north"
+      },
+      {
+        "id": 198.0,
+        "name": "name 076",
+        "amount": 120.25,
+        "day": "2024-07-03",
+        "group": "north"
+      },
+      {
+        "id": 171.0,
+        "name": "name 077",
+        "amount": 18.625,
+        "day": "2024-04-04",
+        "group": "north"
+      },
+      {
+        "id": 144.0,
+        "name": "name 078",
+        "amount": 42.0,
+        "day": "2024-01-05",
+        "group": "north"
+      },
+      {
+        "id": 117.0,
+        "name": "name 079",
+        "amount": 65.375,
+        "day": "2024-10-06",
+        "group": "north"
+      },
+      {
+        "id": 90.0,
+        "name": "name 080",
+        "amount": null,
+        "day": "2024-07-07",
+        "group": "north"
+      },
+      {
+        "id": 36.0,
+        "name": "name 082",
+        "amount": 10.5,
+        "day": "2024-01-09",
+        "group": "north"
+      },
+      {
+        "id": 9.0,
+        "name": "name 083",
+        "amount": 33.875,
+        "day": "2024-10-10",
+        "group": "north"
+      },
+      {
+        "id": 246.0,
+        "name": "name 102",
+        "amount": 9.25,
+        "day": "2024-07-23",
+        "group": "north"
+      },
+      {
+        "id": 219.0,
+        "name": "name 103",
+        "amount": 32.625,
+        "day": "2024-04-24",
+        "group": "north"
+      },
+      {
+        "id": 192.0,
+        "name": "name 104",
+        "amount": 56.0,
+        "day": "2024-01-25",
+        "group": "north"
+      },
+      {
+        "id": 165.0,
+        "name": "name 105",
+        "amount": null,
+        "day": "2024-10-26",
+        "group": "north"
+      },
+      {
+        "id": 138.0,
+        "name": "name 106",
+        "amount": 102.75,
+        "day": "2024-07-27",
+        "group": "north"
+      },
+      {
+        "id": 111.0,
+        "name": "name 107",
+        "amount": 1.125,
+        "day": "2024-04-28",
+        "group": "north"
+      },
+      {
+        "id": 57.0,
+        "name": "name 109",
+        "amount": 47.875,
+        "day": "2024-10-02",
+        "group": "north"
+      },
+      {
+        "id": 30.0,
+        "name": "name 110",
+        "amount": null,
+        "day": "2024-07-03",
+        "group": "north"
+      },
+      {
+        "id": 3.0,
+        "name": "name 111",
+        "amount": 94.625,
+        "day": "2024-04-04",
+        "group": "north"
+      },
+      {
+        "id": 240.0,
+        "name": "name 130",
+        "amount": null,
+        "day": "2024-01-17",
+        "group": "north"
+      },
+      {
+        "id": 213.0,
+        "name": "name 131",
+        "amount": 93.375,
+        "day": "2024-10-18",
+        "group": "north"
+      },
+      {
+        "id": 186.0,
+        "name": "name 132",
+        "amount": 116.75,
+        "day": "2024-07-19",
+        "group": "north"
+      },
+      {
+        "id": 159.0,
+        "name": "name 133",
+        "amount": 15.125,
+        "day": "2024-04-20",
+        "group": "north"
+      },
+      {
+        "id": 132.0,
+        "name": "name 134",
+        "amount": 38.5,
+        "day": "2024-01-21",
+        "group": "north"
+      },
+      {
+        "id": 78.0,
+        "name": "name 136",
+        "amount": 85.25,
+        "day": "2024-07-23",
+        "group": "north"
+      },
+      {
+        "id": 51.0,
+        "name": "name 137",
+        "amount": 108.625,
+        "day": "2024-04-24",
+        "group": "north"
+      },
+      {
+        "id": 24.0,
+        "name": "name 138",
+        "amount": 7.0,
+        "day": "2024-01-25",
+        "group": "north"
+      },
+      {
+        "id": 234.0,
+        "name": "name 158",
+        "amount": 5.75,
+        "day": "2024-07-11",
+        "group": "north"
+      },
+      {
+        "id": 207.0,
+        "name": "name 159",
+        "amount": 29.125,
+        "day": "2024-04-12",
+        "group": "north"
+      },
+      {
+        "id": 180.0,
+        "name": "name 160",
+        "amount": null,
+        "day": "2024-01-13",
+        "group": "north"
+      },
+      {
+        "id": 153.0,
+        "name": "name 161",
+        "amount": 75.875,
+        "day": "2024-10-14",
+        "group": "north"
+      },
+      {
+        "id": 99.0,
+        "name": "name 163",
+        "amount": 122.625,
+        "day": "2024-04-16",
+        "group": "north"
+      },
+      {
+        "id": 72.0,
+        "name": "name 164",
+        "amount": 21.0,
+        "day": "2024-01-17",
+        "group": "north"
+      },
+      {
+        "id": 45.0,
+        "name": "name 165",
+        "amount": null,
+        "day": "2024-10-18",
+        "group": "north"
+      },
+      {
+        "id": 18.0,
+        "name": "name 166",
+        "amount": 67.75,
+        "day": "2024-07-19",
+        "group": "north"
+      },
+      {
+        "id": 228.0,
+        "name": "name 186",
+        "amount": 66.5,
+        "day": "2024-01-05",
+        "group": "north"
+      },
+      {
+        "id": 201.0,
+        "name": "name 187",
+        "amount": 89.875,
+        "day": "2024-10-06",
+        "group": "north"
+      },
+      {
+        "id": 174.0,
+        "name": "name 188",
+        "amount": 113.25,
+        "day": "2024-07-07",
+        "group": "north"
+      }
+    ]
+  },
+  "page: deduped on group": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "amount",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "day",
+        "type": "DATE",
+        "numeric": false,
+        "profile_kind": "date",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "group",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      }
+    ],
+    "page": 1,
+    "page_size": 100,
+    "total_rows": 3,
+    "total_pages": 1,
+    "sql": "SELECT * EXCLUDE (\"__quark_position\") FROM (SELECT * FROM (SELECT row_number() OVER () AS \"__quark_position\", * FROM \"main\".\"Mixed\") QUALIFY row_number() OVER (PARTITION BY \"group\" ORDER BY \"__quark_position\" ASC) = 1) ORDER BY \"__quark_position\" ASC",
+    "rows": [
+      {
+        "id": 1.0,
+        "name": "name 037",
+        "amount": 114.875,
+        "day": "2024-02-02",
+        "group": "south"
+      },
+      {
+        "id": 2.0,
+        "name": "name 074",
+        "amount": 104.75,
+        "day": "2024-03-03",
+        "group": "east"
+      },
+      {
+        "id": 3.0,
+        "name": "name 111",
+        "amount": 94.625,
+        "day": "2024-04-04",
+        "group": "north"
+      }
+    ]
+  },
+  "page: Small": {
+    "columns": [
+      {
+        "name": "word",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      }
+    ],
+    "page": 1,
+    "page_size": 100,
+    "total_rows": 2,
+    "total_pages": 1,
+    "sql": "SELECT * FROM (SELECT * FROM \"main\".\"Small\")",
+    "rows": [
+      {
+        "word": "alpha"
+      },
+      {
+        "word": "beta"
+      }
+    ]
+  },
+  "sql: grouped totals": {
+    "columns": [
+      {
+        "name": "group",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "n",
+        "type": "BIGINT",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "total",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      }
+    ],
+    "page": 1,
+    "page_size": 100,
+    "total_rows": 3,
+    "total_pages": 1,
+    "sql": "SELECT \"group\", count(*) AS n, sum(amount) AS total FROM main.\"Mixed\" GROUP BY ALL ORDER BY 1",
+    "rows": [
+      {
+        "group": "east",
+        "n": 83,
+        "total": 4218.75
+      },
+      {
+        "group": "north",
+        "n": 83,
+        "total": 4017.75
+      },
+      {
+        "group": "south",
+        "n": 84,
+        "total": 4263.5
+      }
+    ]
+  },
+  "stats: id": {
+    "kind": "numeric",
+    "type": "DOUBLE",
+    "row_count": 250,
+    "non_null_count": 250,
+    "null_count": 0,
+    "null_fraction": 0.0,
+    "min": 1.0,
+    "max": 250.0,
+    "mean": 125.5,
+    "stddev": 72.31297716638879,
+    "p25": 63.25,
+    "median": 125.5,
+    "p75": 187.75,
+    "histogram": [
+      {
+        "lower": 1.0,
+        "upper": 16.5625,
+        "count": 16
+      },
+      {
+        "lower": 16.5625,
+        "upper": 32.125,
+        "count": 16
+      },
+      {
+        "lower": 32.125,
+        "upper": 47.6875,
+        "count": 15
+      },
+      {
+        "lower": 47.6875,
+        "upper": 63.25,
+        "count": 16
+      },
+      {
+        "lower": 63.25,
+        "upper": 78.8125,
+        "count": 15
+      },
+      {
+        "lower": 78.8125,
+        "upper": 94.375,
+        "count": 16
+      },
+      {
+        "lower": 94.375,
+        "upper": 109.9375,
+        "count": 15
+      },
+      {
+        "lower": 109.9375,
+        "upper": 125.5,
+        "count": 16
+      },
+      {
+        "lower": 125.5,
+        "upper": 141.0625,
+        "count": 16
+      },
+      {
+        "lower": 141.0625,
+        "upper": 156.625,
+        "count": 15
+      },
+      {
+        "lower": 156.625,
+        "upper": 172.1875,
+        "count": 16
+      },
+      {
+        "lower": 172.1875,
+        "upper": 187.75,
+        "count": 15
+      },
+      {
+        "lower": 187.75,
+        "upper": 203.3125,
+        "count": 16
+      },
+      {
+        "lower": 203.3125,
+        "upper": 218.875,
+        "count": 15
+      },
+      {
+        "lower": 218.875,
+        "upper": 234.4375,
+        "count": 16
+      },
+      {
+        "lower": 234.4375,
+        "upper": 250.0,
+        "count": 16
+      }
+    ]
+  },
+  "stats: name": {
+    "kind": "categorical",
+    "type": "VARCHAR",
+    "row_count": 250,
+    "non_null_count": 215,
+    "null_count": 35,
+    "null_fraction": 0.14,
+    "distinct_count": 215,
+    "top_values": [
+      {
+        "value": "name 000",
+        "count": 1
+      },
+      {
+        "value": "name 001",
+        "count": 1
+      },
+      {
+        "value": "name 003",
+        "count": 1
+      },
+      {
+        "value": "name 004",
+        "count": 1
+      },
+      {
+        "value": "name 005",
+        "count": 1
+      },
+      {
+        "value": "name 006",
+        "count": 1
+      },
+      {
+        "value": "name 007",
+        "count": 1
+      },
+      {
+        "value": "name 008",
+        "count": 1
+      },
+      {
+        "value": "name 010",
+        "count": 1
+      },
+      {
+        "value": "name 012",
+        "count": 1
+      },
+      {
+        "value": "name 013",
+        "count": 1
+      },
+      {
+        "value": "name 014",
+        "count": 1
+      },
+      {
+        "value": "name 015",
+        "count": 1
+      },
+      {
+        "value": "name 016",
+        "count": 1
+      },
+      {
+        "value": "name 017",
+        "count": 1
+      },
+      {
+        "value": "name 019",
+        "count": 1
+      },
+      {
+        "value": "name 021",
+        "count": 1
+      },
+      {
+        "value": "name 022",
+        "count": 1
+      },
+      {
+        "value": "name 023",
+        "count": 1
+      },
+      {
+        "value": "name 024",
+        "count": 1
+      }
+    ]
+  },
+  "stats: amount": {
+    "kind": "numeric",
+    "type": "DOUBLE",
+    "row_count": 250,
+    "non_null_count": 200,
+    "null_count": 50,
+    "null_fraction": 0.2,
+    "min": 0.375,
+    "max": 124.125,
+    "mean": 62.5,
+    "stddev": 36.34150640713313,
+    "p25": 31.40625,
+    "median": 62.4375,
+    "p75": 93.6875,
+    "histogram": [
+      {
+        "lower": 0.375,
+        "upper": 8.625,
+        "count": 15
+      },
+      {
+        "lower": 8.625,
+        "upper": 16.875,
+        "count": 13
+      },
+      {
+        "lower": 16.875,
+        "upper": 25.125,
+        "count": 12
+      },
+      {
+        "lower": 25.125,
+        "upper": 33.375,
+        "count": 13
+      },
+      {
+        "lower": 33.375,
+        "upper": 41.625,
+        "count": 13
+      },
+      {
+        "lower": 41.625,
+        "upper": 49.875,
+        "count": 14
+      },
+      {
+        "lower": 49.875,
+        "upper": 58.125,
+        "count": 13
+      },
+      {
+        "lower": 58.125,
+        "upper": 66.375,
+        "count": 14
+      },
+      {
+        "lower": 66.375,
+        "upper": 74.625,
+        "count": 10
+      },
+      {
+        "lower": 74.625,
+        "upper": 82.875,
+        "count": 14
+      },
+      {
+        "lower": 82.875,
+        "upper": 91.125,
+        "count": 14
+      },
+      {
+        "lower": 91.125,
+        "upper": 99.375,
+        "count": 13
+      },
+      {
+        "lower": 99.375,
+        "upper": 107.625,
+        "count": 14
+      },
+      {
+        "lower": 107.625,
+        "upper": 115.875,
+        "count": 14
+      },
+      {
+        "lower": 115.875,
+        "upper": 124.125,
+        "count": 14
+      }
+    ]
+  },
+  "stats: day": {
+    "kind": "date",
+    "type": "DATE",
+    "row_count": 250,
+    "non_null_count": 250,
+    "null_count": 0,
+    "null_fraction": 0.0,
+    "distinct_count": 84,
+    "min": "2024-01-01",
+    "max": "2024-12-28",
+    "histogram": [
+      {
+        "lower": "2024-01-01",
+        "upper": "2024-01-21",
+        "count": 16
+      },
+      {
+        "lower": "2024-01-21",
+        "upper": "2024-02-14",
+        "count": 16
+      },
+      {
+        "lower": "2024-02-18",
+        "upper": "2024-03-11",
+        "count": 16
+      },
+      {
+        "lower": "2024-03-11",
+        "upper": "2024-04-04",
+        "count": 16
+      },
+      {
+        "lower": "2024-04-04",
+        "upper": "2024-04-24",
+        "count": 16
+      },
+      {
+        "lower": "2024-04-28",
+        "upper": "2024-05-17",
+        "count": 16
+      },
+      {
+        "lower": "2024-05-17",
+        "upper": "2024-06-10",
+        "count": 16
+      },
+      {
+        "lower": "2024-06-10",
+        "upper": "2024-07-03",
+        "count": 16
+      },
+      {
+        "lower": "2024-07-07",
+        "upper": "2024-07-27",
+        "count": 16
+      },
+      {
+        "lower": "2024-07-27",
+        "upper": "2024-08-20",
+        "count": 16
+      },
+      {
+        "lower": "2024-08-20",
+        "upper": "2024-09-09",
+        "count": 15
+      },
+      {
+        "lower": "2024-09-09",
+        "upper": "2024-10-02",
+        "count": 15
+      },
+      {
+        "lower": "2024-10-02",
+        "upper": "2024-10-22",
+        "count": 15
+      },
+      {
+        "lower": "2024-10-22",
+        "upper": "2024-11-15",
+        "count": 15
+      },
+      {
+        "lower": "2024-11-15",
+        "upper": "2024-12-08",
+        "count": 15
+      },
+      {
+        "lower": "2024-12-08",
+        "upper": "2024-12-28",
+        "count": 15
+      }
+    ],
+    "year_counts": [
+      {
+        "year": "2024",
+        "count": 250
+      }
+    ]
+  },
+  "stats: group": {
+    "kind": "categorical",
+    "type": "VARCHAR",
+    "row_count": 250,
+    "non_null_count": 250,
+    "null_count": 0,
+    "null_fraction": 0.0,
+    "distinct_count": 3,
+    "top_values": [
+      {
+        "value": "south",
+        "count": 84
+      },
+      {
+        "value": "east",
+        "count": 83
+      },
+      {
+        "value": "north",
+        "count": 83
+      }
+    ]
+  },
+  "stats: amount, east only": {
+    "kind": "numeric",
+    "type": "DOUBLE",
+    "row_count": 83,
+    "non_null_count": 66,
+    "null_count": 17,
+    "null_fraction": 0.20481927710843373,
+    "min": 0.75,
+    "max": 123.375,
+    "mean": 63.92045454545455,
+    "stddev": 36.64206176731109,
+    "p25": 32.84375,
+    "median": 64.375,
+    "p75": 96.21875,
+    "histogram": [
+      {
+        "lower": 0.75,
+        "upper": 14.375,
+        "count": 7
+      },
+      {
+        "lower": 14.375,
+        "upper": 28.0,
+        "count": 8
+      },
+      {
+        "lower": 28.0,
+        "upper": 41.625,
+        "count": 5
+      },
+      {
+        "lower": 41.625,
+        "upper": 55.25,
+        "count": 9
+      },
+      {
+        "lower": 55.25,
+        "upper": 68.875,
+        "count": 6
+      },
+      {
+        "lower": 68.875,
+        "upper": 82.5,
+        "count": 8
+      },
+      {
+        "lower": 82.5,
+        "upper": 96.125,
+        "count": 6
+      },
+      {
+        "lower": 96.125,
+        "upper": 109.75,
+        "count": 8
+      },
+      {
+        "lower": 109.75,
+        "upper": 123.375,
+        "count": 9
+      }
+    ]
+  },
+  "null fractions": {
+    "columns": [
+      {
+        "name": "id",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "name",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.14
+      },
+      {
+        "name": "amount",
+        "type": "DOUBLE",
+        "numeric": true,
+        "profile_kind": "numeric",
+        "null_fraction": 0.2
+      },
+      {
+        "name": "day",
+        "type": "DATE",
+        "numeric": false,
+        "profile_kind": "date",
+        "null_fraction": 0.0
+      },
+      {
+        "name": "group",
+        "type": "VARCHAR",
+        "numeric": false,
+        "profile_kind": "categorical",
+        "null_fraction": 0.0
+      }
+    ],
+    "total_rows": 250
+  },
+  "export: csv": "id,name,amount,day,group\r\n1.0,name 037,114.875,2024-02-02,south\r\n2.0,name 074,104.75,2024-03-03,east\r\n3.0,name 111,94.625,2024-04-04,north\r\n4.0,name 148,84.5,2024-05-05,south\r\n5.0,name 185,,2024-06-06,east\r\n6.0,name 222,64.25,2024-07-07,north\r\n7.0,,54.125,2024-08-08,south\r\n8.0,name 046,44.0,2024-09-09,east\r\n9.0,name 083,33.875,2024-10-10,north\r\n10.0,name 120,,2024-11-11,south\r\n11.0,name 157,13.625,2024-12-12,east\r\n12.0,name 194,3.5,2024-01-13,north\r\n13.0,name 231,118.375,2024-02-14,south\r\n14.0,,108.25,2024-03-15,east\r\n15.0,name 055,,2024-04-16,north\r\n16.0,name 092,88.0,2024-05-17,south\r\n17.0,name 129,77.875,2024-06-18,east\r\n18.0,name 166,67.75,2024-07-19,north\r\n19.0,name 203,57.625,2024-08-20,south\r\n20.0,name 240,,2024-09-21,east\r\n21.0,,37.375,2024-10-22,north\r\n22.0,name 064,27.25,2024-11-23,south\r\n23.0,name 101,17.125,2024-12-24,east\r\n24.0,name 138,7.0,2024-01-25,north\r\n25.0,name 175,,2024-02-26,south\r\n26.0,name 212,111.75,2024-03-27,east\r\n27.0,name 249,101.625,2024-04-28,north\r\n28.0,,91.5,2024-05-01,south\r\n29.0,name 073,81.375,2024-06-02,east\r\n30.0,name 110,,2024-07-03,north\r\n31.0,name 147,61.125,2024-08-04,south\r\n32.0,name 184,51.0,2024-09-05,east\r\n33.0,name 221,40.875,2024-10-06,north\r\n34.0,name 008,30.75,2024-11-07,south\r\n35.0,,,2024-12-08,east\r\n36.0,name 082,10.5,2024-01-09,north\r\n37.0,name 119,0.375,2024-02-10,south\r\n38.0,name 156,115.25,2024-03-11,east\r\n39.0,name 193,105.125,2024-04-12,north\r\n40.0,name 230,,2024-05-13,south\r\n41.0,name 017,84.875,2024-06-14,east\r\n42.0,,74.75,2024-07-15,north\r\n43.0,name 091,64.625,2024-08-16,south\r\n44.0,name 128,54.5,2024-09-17,east\r\n45.0,name 165,,2024-10-18,north\r\n46.0,name 202,34.25,2024-11-19,south\r\n47.0,name 239,24.125,2024-12-20,east\r\n48.0,name 026,14.0,2024-01-21,north\r\n49.0,,3.875,2024-02-22,south\r\n50.0,name 100,,2024-03-23,east\r\n51.0,name 137,108.625,2024-04-24,north\r\n52.0,name 174,98.5,2024-05-25,south\r\n53.0,name 211,88.375,2024-06-26,east\r\n54.0,name 248,78.25,2024-07-27,north\r\n55.0,name 035,,2024-08-28,south\r\n56.0,,58.0,2024-09-01,east\r\n57.0,name 109,47.875,2024-10-02,north\r\n58.0,name 146,37.75,2024-11-03,south\r\n59.0,name 183,27.625,2024-12-04,east\r\n60.0,name 220,,2024-01-05,north\r\n61.0,name 007,7.375,2024-02-06,south\r\n62.0,name 044,122.25,2024-03-07,east\r\n63.0,,112.125,2024-04-08,north\r\n64.0,name 118,102.0,2024-05-09,south\r\n65.0,name 155,,2024-06-10,east\r\n66.0,name 192,81.75,2024-07-11,north\r\n67.0,name 229,71.625,2024-08-12,south\r\n68.0,name 016,61.5,2024-09-13,east\r\n69.0,name 053,51.375,2024-10-14,north\r\n70.0,,,2024-11-15,south\r\n71.0,name 127,31.125,2024-12-16,east\r\n72.0,name 164,21.0,2024-01-17,north\r\n73.0,name 201,10.875,2024-02-18,south\r\n74.0,name 238,0.75,2024-03-19,east\r\n75.0,name 025,,2024-04-20,north\r\n76.0,name 062,105.5,2024-05-21,south\r\n77.0,,95.375,2024-06-22,east\r\n78.0,name 136,85.25,2024-07-23,north\r\n79.0,name 173,75.125,2024-08-24,south\r\n80.0,name 210,,2024-09-25,east\r\n81.0,name 247,54.875,2024-10-26,north\r\n82.0,name 034,44.75,2024-11-27,south\r\n83.0,name 071,34.625,2024-12-28,east\r\n84.0,,24.5,2024-01-01,north\r\n85.0,name 145,,2024-02-02,south\r\n86.0,name 182,4.25,2024-03-03,east\r\n87.0,name 219,119.125,2024-04-04,north\r\n88.0,name 006,109.0,2024-05-05,south\r\n89.0,name 043,98.875,2024-06-06,east\r\n90.0,name 080,,2024-07-07,north\r\n91.0,,78.625,2024-08-08,south\r\n92.0,name 154,68.5,2024-09-09,east\r\n93.0,name 191,58.375,2024-10-10,north\r\n94.0,name 228,48.25,2024-11-11,south\r\n95.0,name 015,,2024-12-12,east\r\n96.0,name 052,28.0,2024-01-13,north\r\n97.0,name 089,17.875,2024-02-14,south\r\n98.0,,7.75,2024-03-15,east\r\n99.0,name 163,122.625,2024-04-16,north\r\n100.0,name 200,,2024-05-17,south\r\n101.0,name 237,102.375,2024-06-18,east\r\n102.0,name 024,92.25,2024-07-19,north\r\n103.0,name 061,82.125,2024-08-20,south\r\n104.0,name 098,72.0,2024-09-21,east\r\n105.0,,,2024-10-22,north\r\n106.0,name 172,51.75,2024-11-23,south\r\n107.0,name 209,41.625,2024-12-24,east\r\n108.0,name 246,31.5,2024-01-25,north\r\n109.0,name 033,21.375,2024-02-26,south\r\n110.0,name 070,,2024-03-27,east\r\n111.0,name 107,1.125,2024-04-28,north\r\n112.0,,116.0,2024-05-01,south\r\n113.0,name 181,105.875,2024-06-02,east\r\n114.0,name 218,95.75,2024-07-03,north\r\n115.0,name 005,,2024-08-04,south\r\n116.0,name 042,75.5,2024-09-05,east\r\n117.0,name 079,65.375,2024-10-06,north\r\n118.0,name 116,55.25,2024-11-07,south\r\n119.0,,45.125,2024-12-08,east\r\n120.0,name 190,,2024-01-09,north\r\n121.0,name 227,24.875,2024-02-10,south\r\n122.0,name 014,14.75,2024-03-11,east\r\n123.0,name 051,4.625,2024-04-12,north\r\n124.0,name 088,119.5,2024-05-13,south\r\n125.0,name 125,,2024-06-14,east\r\n126.0,,99.25,2024-07-15,north\r\n127.0,name 199,89.125,2024-08-16,south\r\n128.0,name 236,79.0,2024-09-17,east\r\n129.0,name 023,68.875,2024-10-18,north\r\n130.0,name 060,,2024-11-19,south\r\n131.0,name 097,48.625,2024-12-20,east\r\n132.0,name 134,38.5,2024-01-21,north\r\n133.0,,28.375,2024-02-22,south\r\n134.0,name 208,18.25,2024-03-23,east\r\n135.0,name 245,,2024-04-24,north\r\n136.0,name 032,123.0,2024-05-25,south\r\n137.0,name 069,112.875,2024-06-26,east\r\n138.0,name 106,102.75,2024-07-27,north\r\n139.0,name 143,92.625,2024-08-28,south\r\n140.0,,,2024-09-01,east\r\n141.0,name 217,72.375,2024-10-02,north\r\n142.0,name 004,62.25,2024-11-03,south\r\n143.0,name 041,52.125,2024-12-04,east\r\n144.0,name 078,42.0,2024-01-05,north\r\n145.0,name 115,,2024-02-06,south\r\n146.0,name 152,21.75,2024-03-07,east\r\n147.0,,11.625,2024-04-08,north\r\n148.0,name 226,1.5,2024-05-09,south\r\n149.0,name 013,116.375,2024-06-10,east\r\n150.0,name 050,,2024-07-11,north\r\n151.0,name 087,96.125,2024-08-12,south\r\n152.0,name 124,86.0,2024-09-13,east\r\n153.0,name 161,75.875,2024-10-14,north\r\n154.0,,65.75,2024-11-15,south\r\n155.0,name 235,,2024-12-16,east\r\n156.0,name 022,45.5,2024-01-17,north\r\n157.0,name 059,35.375,2024-02-18,south\r\n158.0,name 096,25.25,2024-03-19,east\r\n159.0,name 133,15.125,2024-04-20,north\r\n160.0,name 170,,2024-05-21,south\r\n161.0,,119.875,2024-06-22,east\r\n162.0,name 244,109.75,2024-07-23,north\r\n163.0,name 031,99.625,2024-08-24,south\r\n164.0,name 068,89.5,2024-09-25,east\r\n165.0,name 105,,2024-10-26,north\r\n166.0,name 142,69.25,2024-11-27,south\r\n167.0,name 179,59.125,2024-12-28,east\r\n168.0,,49.0,2024-01-01,north\r\n169.0,name 003,38.875,2024-02-02,south\r\n170.0,name 040,,2024-03-03,east\r\n171.0,name 077,18.625,2024-04-04,north\r\n172.0,name 114,8.5,2024-05-05,south\r\n173.0,name 151,123.375,2024-06-06,east\r\n174.0,name 188,113.25,2024-07-07,north\r\n175.0,,,2024-08-08,south\r\n176.0,name 012,93.0,2024-09-09,east\r\n177.0,name 049,82.875,2024-10-10,north\r\n178.0,name 086,72.75,2024-11-11,south\r\n179.0,name 123,62.625,2024-12-12,east\r\n180.0,name 160,,2024-01-13,north\r\n181.0,name 197,42.375,2024-02-14,south\r\n182.0,,32.25,2024-03-15,east\r\n183.0,name 021,22.125,2024-04-16,north\r\n184.0,name 058,12.0,2024-05-17,south\r\n185.0,name 095,,2024-06-18,east\r\n186.0,name 132,116.75,2024-07-19,north\r\n187.0,name 169,106.625,2024-08-20,south\r\n188.0,name 206,96.5,2024-09-21,east\r\n189.0,,86.375,2024-10-22,north\r\n190.0,name 030,,2024-11-23,south\r\n191.0,name 067,66.125,2024-12-24,east\r\n192.0,name 104,56.0,2024-01-25,north\r\n193.0,name 141,45.875,2024-02-26,south\r\n194.0,name 178,35.75,2024-03-27,east\r\n195.0,name 215,,2024-04-28,north\r\n196.0,,15.5,2024-05-01,south\r\n197.0,name 039,5.375,2024-06-02,east\r\n198.0,name 076,120.25,2024-07-03,north\r\n199.0,name 113,110.125,2024-08-04,south\r\n200.0,name 150,,2024-09-05,east\r\n201.0,name 187,89.875,2024-10-06,north\r\n202.0,name 224,79.75,2024-11-07,south\r\n203.0,,69.625,2024-12-08,east\r\n204.0,name 048,59.5,2024-01-09,north\r\n205.0,name 085,,2024-02-10,south\r\n206.0,name 122,39.25,2024-03-11,east\r\n207.0,name 159,29.125,2024-04-12,north\r\n208.0,name 196,19.0,2024-05-13,south\r\n209.0,name 233,8.875,2024-06-14,east\r\n210.0,,,2024-07-15,north\r\n211.0,name 057,113.625,2024-08-16,south\r\n212.0,name 094,103.5,2024-09-17,east\r\n213.0,name 131,93.375,2024-10-18,north\r\n214.0,name 168,83.25,2024-11-19,south\r\n215.0,name 205,,2024-12-20,east\r\n216.0,name 242,63.0,2024-01-21,north\r\n217.0,,52.875,2024-02-22,south\r\n218.0,name 066,42.75,2024-03-23,east\r\n219.0,name 103,32.625,2024-04-24,north\r\n220.0,name 140,,2024-05-25,south\r\n221.0,name 177,12.375,2024-06-26,east\r\n222.0,name 214,2.25,2024-07-27,north\r\n223.0,name 001,117.125,2024-08-28,south\r\n224.0,,107.0,2024-09-01,east\r\n225.0,name 075,,2024-10-02,north\r\n226.0,name 112,86.75,2024-11-03,south\r\n227.0,name 149,76.625,2024-12-04,east\r\n228.0,name 186,66.5,2024-01-05,north\r\n229.0,name 223,56.375,2024-02-06,south\r\n230.0,name 010,,2024-03-07,east\r\n231.0,,36.125,2024-04-08,north\r\n232.0,name 084,26.0,2024-05-09,south\r\n233.0,name 121,15.875,2024-06-10,east\r\n234.0,name 158,5.75,2024-07-11,north\r\n235.0,name 195,,2024-08-12,south\r\n236.0,name 232,110.5,2024-09-13,east\r\n237.0,name 019,100.375,2024-10-14,north\r\n238.0,,90.25,2024-11-15,south\r\n239.0,name 093,80.125,2024-12-16,east\r\n240.0,name 130,,2024-01-17,north\r\n241.0,name 167,59.875,2024-02-18,south\r\n242.0,name 204,49.75,2024-03-19,east\r\n243.0,name 241,39.625,2024-04-20,north\r\n244.0,name 028,29.5,2024-05-21,south\r\n245.0,,,2024-06-22,east\r\n246.0,name 102,9.25,2024-07-23,north\r\n247.0,name 139,124.125,2024-08-24,south\r\n248.0,name 176,114.0,2024-09-25,east\r\n249.0,name 213,103.875,2024-10-26,north\r\n250.0,name 000,,2024-11-27,south\r\n"
+}

@@ -1,4 +1,4 @@
-//! Deleting cache files, uploads and orphans from the data folders.
+//! Deleting cache files, uploads and orphans from the data folders, and sealing what stays.
 
 use std::fs;
 use std::io;
@@ -20,9 +20,24 @@ pub(crate) fn remove_cache_files(key: &ColumnarKey, cache_dir: &Path) {
     }
 }
 
+/// Makes a cache file read-only on disk (SEC-5, ledger L120). Engines attach it through hard
+/// links (`mount/attach.rs`) that share this mode, and DuckDB keeps an attached path allowed even
+/// after DETACH; the OS refuses a read-write reopen, as it refuses any write. On Windows this is
+/// the read-only attribute. ponytail: a process running as root ignores the mode; the app never does.
+pub(crate) fn seal(path: &Path) -> io::Result<()> {
+    let mut permissions = fs::metadata(path)?.permissions();
+    if !permissions.readonly() {
+        permissions.set_readonly(true);
+        fs::set_permissions(path, permissions)?;
+    }
+    Ok(())
+}
+
 /// Deletes a file, retrying once after 100 ms because Windows may still hold it.
 /// An upload that stays behind is an orphan the next startup deletes; a cache file is evicted.
 pub(crate) fn remove_with_retry(path: &Path) {
+    // std ≥1.86 deletes read-only files on Windows too (rust-lang/rust#134679), so a sealed
+    // cache needs no unseal first.
     let remove = || match fs::remove_file(path) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
@@ -35,8 +50,10 @@ pub(crate) fn remove_with_retry(path: &Path) {
     }
 }
 
-/// Deletes files in `uploads` that no registry entry points at, comparing canonical paths.
-pub(crate) fn remove_orphan_uploads(uploads: &Path, registry: &[RawRecord]) -> anyhow::Result<()> {
+/// Deletes files in `uploads` that no registry entry points at, comparing canonical paths, and
+/// seals the rest: uploads saved before they were sealed on arrival (SEC-5, ledger L123).
+/// A file that can't be deleted or sealed is logged: it must not stop the app from starting.
+pub(crate) fn tidy_uploads(uploads: &Path, registry: &[RawRecord]) -> anyhow::Result<()> {
     let referenced: Vec<PathBuf> = registry
         .iter()
         .filter_map(|record| record.get("source").and_then(Value::as_str))
@@ -47,10 +64,14 @@ pub(crate) fn remove_orphan_uploads(uploads: &Path, registry: &[RawRecord]) -> a
         let Ok(canonical) = fs::canonicalize(&path) else {
             continue;
         };
-        if canonical.is_file()
-            && !referenced.contains(&canonical)
-            && let Err(error) = fs::remove_file(&path)
-        {
+        if !canonical.is_file() {
+            continue;
+        }
+        if referenced.contains(&canonical) {
+            if let Err(error) = seal(&path) {
+                tracing::warn!(path = %path.display(), %error, "could not seal an upload");
+            }
+        } else if let Err(error) = fs::remove_file(&path) {
             tracing::warn!(path = %path.display(), %error, "could not delete orphan upload");
         }
     }

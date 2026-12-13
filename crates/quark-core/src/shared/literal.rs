@@ -6,38 +6,32 @@ use crate::shared::sql::sql_string;
 
 /// Formats `x` the way Python's `repr(float)` does.
 pub fn python_float_repr(x: f64) -> String {
-    let scientific = format!("{x:e}");
-    let Some((mantissa, exponent)) = scientific.split_once('e') else {
-        return scientific;
-    };
-    let Ok(exponent) = exponent.parse::<i32>() else {
-        return scientific;
-    };
-    let (sign, mantissa) = match mantissa.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", mantissa),
-    };
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let mut text = String::with_capacity(24);
+    write_python_float_repr(&mut text, x);
+    text
+}
 
-    if !(-4..16).contains(&exponent) {
-        let (head, tail) = digits.split_at(1);
-        let point = if tail.is_empty() { "" } else { "." };
-        let exponent_sign = if exponent < 0 { '-' } else { '+' };
-        return format!(
-            "{sign}{head}{point}{tail}e{exponent_sign}{:02}",
-            exponent.abs()
-        );
-    }
-    match usize::try_from(exponent) {
-        Ok(point) if digits.len() > point + 1 => {
-            let (whole, fraction) = digits.split_at(point + 1);
-            format!("{sign}{whole}.{fraction}")
+/// Appends Python's float representation without allocating a temporary string.
+pub(crate) fn write_python_float_repr(text: &mut String, x: f64) {
+    use std::fmt::Write;
+
+    let magnitude = x.abs();
+    if x.is_finite() && (magnitude >= 1e16 || (magnitude != 0.0 && magnitude < 1e-4)) {
+        let _ = write!(text, "{x:e}");
+        let Some(exponent_at) = text.rfind('e') else {
+            return;
+        };
+        let Ok(exponent) = text[exponent_at + 1..].parse::<i32>() else {
+            return;
+        };
+        text.truncate(exponent_at + 1);
+        let sign = if exponent < 0 { '-' } else { '+' };
+        let _ = write!(text, "{sign}{:02}", exponent.unsigned_abs());
+    } else {
+        let _ = write!(text, "{x}");
+        if x.is_finite() && x.fract() == 0.0 {
+            text.push_str(".0");
         }
-        Ok(point) => format!("{sign}{digits}{}.0", "0".repeat(point + 1 - digits.len())),
-        Err(_) => format!(
-            "{sign}0.{}{digits}",
-            "0".repeat(exponent.unsigned_abs() as usize - 1)
-        ),
     }
 }
 

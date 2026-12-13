@@ -131,7 +131,7 @@ An existing `./data` folder keeps working by pointing `QUARK_DATA_DIR` at it. Th
 Every database the backend creates:
 
 1. Sets `temp_directory` to `<app cache dir>/duckdb-tmp` (section 6.6).
-2. Is locked before any user SQL reaches it, with an allow-list of exactly the files it may read, followed by `enable_external_access = false`. Per-node databases allow the source's folder through `allowed_directories`. Workspaces allow, through `allowed_paths`, the sorted source paths, the `.wal` sibling of each DuckDB file, and the columnar cache files that are ready.
+2. Is locked before any user SQL reaches it, with an allow-list of exactly the files it may read, followed by `enable_external_access = false`. Per-node databases allow the source's folder through `allowed_directories`. Workspaces allow, through `allowed_paths`, the sorted source paths and the `.wal` sibling of each DuckDB file. Columnar caches are sealed read-only and attached through a hard link in the engine's own spill folder, so no allow-list names a shared cache file (SPL-24 T10a).
 
 Uploaded `.duckdb` and `.db` files are opened and attached read-only. Scan expressions are as today: `read_csv_auto(path, delim)` for CSV and TSV, `read_parquet` for Parquet, `read_json_auto` for JSON, NDJSON and JSONL.
 
